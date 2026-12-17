@@ -202,7 +202,7 @@ jobs:
               --notes "Latest build. Install with AltStore: see learn-docs/INSTALAR.md"
           gh release upload app build/StreamyfinLearn.ipa build/sidestore.json --clobber
           gh release edit app --notes "Build #${{ github.run_number }} · commit ${GITHUB_SHA::7} · native $FP · $(date -u +%Y-%m-%dT%H:%MZ)
-          Install with AltStore: see learn-docs/INSTALAR.md"
+          Install with AltStore: see learn-docs/INSTALAR.md" || echo "::warning::Could not update the release notes (the files are published)"
       - uses: actions/upload-artifact@v4
         with:
           name: StreamyfinLearn-ipa-${{ github.run_number }}
