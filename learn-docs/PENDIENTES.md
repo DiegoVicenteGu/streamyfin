@@ -42,3 +42,11 @@ Todo en código propio (`learn/`), con un enganche mínimo en la pantalla de log
 - [ ] **Workflows de upstream reactivados:** el 17/12 aparecieron activos de nuevo Build Apps, CodeQL, Translation Sync, Seerr types, Trivy e Issue Form Versions. "Update Issue Form Versions" se disparó al publicar la release `dict-v1`.
   - Se volvieron a desactivar.
   - Si vuelve a pasar, desactivar todos salvo "Learn iOS" con `gh workflow disable`.
+
+## Decisión 17/12: sin interruptor de modos
+
+En lugar de elegir entre modo sencillo y extendido, el panel que se abre al tocar una palabra muestra siempre primero lo que funciona sin conexión: diccionario, traducción de Apple y voz.
+- Añade un botón **"Explicar con IA"** que manda la palabra o frase al backend (Claude) con su contexto: frase, línea anterior y siguiente, título y minuto.
+- La respuesta aparece en el mismo panel: significado en ese contexto, IPA, matices y 2–3 ejemplos.
+- Sin conexión, la petición se guarda en la cola y se completa al volver la red.
+- Se hace en la fase 4, junto con el backend.
