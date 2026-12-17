@@ -133,12 +133,17 @@ final class TranslationBridge: ObservableObject {
       }
       // If the task never runs (download sheet dismissed, no window), do not
       // leave the caller waiting forever.
-      DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
-        guard let self, let index = self.pending.firstIndex(where: { $0.id == id }) else { return }
-        let request = self.pending.remove(at: index)
-        request.continuation.resume(throwing: TranslationTimeoutException())
+      Task { @MainActor [weak self] in
+        try? await Task.sleep(nanoseconds: 60_000_000_000)
+        self?.expire(id)
       }
     }
+  }
+
+  private func expire(_ id: Int) {
+    guard let index = pending.firstIndex(where: { $0.id == id }) else { return }
+    let request = pending.remove(at: index)
+    request.continuation.resume(throwing: TranslationTimeoutException())
   }
 
   func run(_ session: TranslationSession) async {
