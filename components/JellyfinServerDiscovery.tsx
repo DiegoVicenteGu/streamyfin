@@ -1,7 +1,9 @@
 import type React from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
-import { useJellyfinDiscovery } from "@/hooks/useJellyfinDiscovery";
+import { Platform, Text, View } from "react-native";
+// learn: UDP broadcast plus an HTTP scan of the local network (learn/discovery).
+import { useLearnDiscovery } from "@/learn/discovery/useLearnDiscovery";
 import { Button } from "./Button";
 import { ListGroup } from "./list/ListGroup";
 import { ListItem } from "./list/ListItem";
@@ -11,8 +13,13 @@ interface Props {
 }
 
 const JellyfinServerDiscovery: React.FC<Props> = ({ onServerSelect }) => {
-  const { servers, isSearching, startDiscovery } = useJellyfinDiscovery();
+  const { servers, isSearching, startDiscovery } = useLearnDiscovery();
   const { t } = useTranslation();
+
+  // learn: look once on its own when the login screen opens.
+  useEffect(() => {
+    if (!Platform.isTV) startDiscovery();
+  }, []);
 
   return (
     <View className='mt-2'>
@@ -35,7 +42,8 @@ const JellyfinServerDiscovery: React.FC<Props> = ({ onServerSelect }) => {
                   serverName: server.serverName,
                 })
               }
-              title={server.address}
+              title={server.serverName ?? server.address}
+              subtitle={server.serverName ? server.address : undefined}
               showArrow
             />
           ))}
