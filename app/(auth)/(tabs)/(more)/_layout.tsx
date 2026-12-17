@@ -232,6 +232,27 @@ export default function MoreLayout() {
           headerShadowVisible: false,
         }}
       />
+      {/* learn: language-learning settings and their hidden debug screen. */}
+      <Stack.Screen
+        name='settings/learn/page'
+        options={{
+          title: "Modo aprendizaje",
+          headerShown: !Platform.isTV,
+          headerBlurEffect: "none",
+          headerTransparent: Platform.OS === "ios",
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name='settings/learn/debug'
+        options={{
+          title: "Depuración",
+          headerShown: !Platform.isTV,
+          headerBlurEffect: "none",
+          headerTransparent: Platform.OS === "ios",
+          headerShadowVisible: false,
+        }}
+      />
       <Stack.Screen
         name='settings/network/page'
         options={{

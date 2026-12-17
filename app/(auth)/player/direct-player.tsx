@@ -64,6 +64,7 @@ import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybac
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useServerVersion } from "@/hooks/useServerVersion";
 import { useWebSocket } from "@/hooks/useWebsockets";
+import { LearnSubtitleOverlay } from "@/learn/overlay/LearnSubtitleOverlay";
 import type {
   MpvOnErrorEventPayload,
   MpvOnPlaybackStateChangePayload,
@@ -2168,6 +2169,29 @@ export default function DirectPlayerPage() {
                   transcodeReasons={transcodeReasons}
                 />
               ))}
+            {/* learn: own tappable subtitles (learn/overlay). */}
+            {isMounted === true && item && !isPipMode && !Platform.isTV && (
+              <LearnSubtitleOverlay
+                api={api}
+                itemId={item.Id}
+                itemTitle={
+                  item.SeriesName
+                    ? `${item.SeriesName} · ${item.Name}`
+                    : item.Name
+                }
+                mediaSource={stream?.mediaSource}
+                offline={offline}
+                subtitleIndex={currentSubtitleIndex}
+                progress={progress}
+                isPlaying={isPlaying}
+                speed={currentPlaybackSpeed}
+                subtitleDelay={subtitleDelay}
+                showControls={showControls}
+                play={play}
+                pause={pause}
+                playerRef={videoRef}
+              />
+            )}
           </View>
         </VideoProvider>
       </PlayerProvider>

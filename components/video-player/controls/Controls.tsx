@@ -31,6 +31,7 @@ import { useMediaSegments } from "@/hooks/useMediaSegments";
 import { usePlaybackManager } from "@/hooks/usePlaybackManager";
 import { useServerVersion } from "@/hooks/useServerVersion";
 import { useTrickplay } from "@/hooks/useTrickplay";
+import { useStepSeek } from "@/learn/player/useDoubleTapSeek";
 import type { TechnicalInfo } from "@/modules/mpv-player";
 import { useDownload } from "@/providers/DownloadProvider";
 import { DownloadedItem } from "@/providers/Downloads/types";
@@ -314,6 +315,9 @@ export const Controls: FC<Props> = ({
     seek,
     play,
   });
+
+  // learn: double-tap seeking (learn/player).
+  const stepSeek = useStepSeek({ progress, seek, play, isPlaying });
 
   useKeyEventListener((e) => {
     if (e?.eventType !== "press") return;
@@ -795,6 +799,7 @@ export const Controls: FC<Props> = ({
             onToggleControls={toggleControls}
             onSkipForward={handleSkipForward}
             onSkipBackward={handleSkipBackward}
+            onDoubleTapSeek={stepSeek}
             onHoldSpeedStart={handleHoldSpeedStart}
             onHoldSpeedEnd={handleHoldSpeedEnd}
             isPlaying={isPlaying}

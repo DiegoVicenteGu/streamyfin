@@ -1,8 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Pressable, useWindowDimensions } from "react-native";
+import {
+  Animated,
+  type GestureResponderEvent,
+  Pressable,
+  useWindowDimensions,
+} from "react-native";
 import { Text } from "@/components/common/Text";
 import { useHaptic } from "@/hooks/useHaptic";
+import { useDoubleTap } from "@/learn/player/useDoubleTapSeek";
+import { useLearnSettings } from "@/learn/store/settings";
 import { useSettings } from "@/utils/atoms/settings";
 import { CONTROLS_CONSTANTS } from "./constants";
 import { useGestureDetection } from "./hooks/useGestureDetection";
@@ -17,6 +24,8 @@ interface Props {
   onHoldSpeedEnd?: () => void;
   isPlaying?: boolean;
   videoTopOffset?: number;
+  /** learn: seek one step to that side on a double tap. */
+  onDoubleTapSeek?: (side: "left" | "right") => void;
 }
 
 interface FeedbackState {
@@ -38,6 +47,7 @@ export const GestureOverlay = ({
   onHoldSpeedEnd,
   isPlaying = true,
   videoTopOffset = 0,
+  onDoubleTapSeek,
 }: Props) => {
   const { settings } = useSettings();
   const lightHaptic = useHaptic("light");
@@ -121,6 +131,36 @@ export const GestureOverlay = ({
       });
     }, 100) as unknown as number;
   }, [fadeAnim]);
+
+  // learn: double tap left/right half seeks; a single tap waits briefly.
+  const { doubleTapSeconds } = useLearnSettings();
+  const lastTapXRef = useRef(0);
+  const doubleTap = useDoubleTap(onToggleControls, (side, count) => {
+    if (!onDoubleTapSeek) return;
+    onDoubleTapSeek(side);
+    lightHaptic();
+    const total = doubleTapSeconds * count;
+    showFeedback(
+      side === "right" ? "play-forward" : "play-back",
+      side === "right" ? `+${total}s` : `-${total}s`,
+      side,
+    );
+  });
+  const sideOf = useCallback(
+    (x: number): "left" | "right" => (x < windowWidth / 2 ? "left" : "right"),
+    [windowWidth],
+  );
+  const handleSurfaceTap = useCallback(() => {
+    if (doubleTap && onDoubleTapSeek) doubleTap(sideOf(lastTapXRef.current));
+    else onToggleControls();
+  }, [doubleTap, onDoubleTapSeek, sideOf, onToggleControls]);
+  const handleVisiblePress = useCallback(
+    (e: GestureResponderEvent) => {
+      lastTapXRef.current = e.nativeEvent.pageX;
+      handleSurfaceTap();
+    },
+    [handleSurfaceTap],
+  );
 
   const {
     startVolumeDrag,
@@ -311,7 +351,7 @@ export const GestureOverlay = ({
     onVerticalDragStart: handleVerticalDragStart,
     onVerticalDragMove: handleVerticalDragMove,
     onVerticalDragEnd: handleVerticalDragEnd,
-    onTap: onToggleControls,
+    onTap: handleSurfaceTap,
     onLongPressStart: holdSpeedEnabled ? handleHoldSpeedStart : undefined,
     onLongPressEnd: holdSpeedEnabled ? handleHoldSpeedEnd : undefined,
     longPressDuration: CONTROLS_CONSTANTS.HOLD_SPEED_DELAY,
@@ -329,7 +369,7 @@ export const GestureOverlay = ({
         // press uses Pressable directly because the swipe and drag gestures
         // are not active here
         <AnimatedPressable
-          onPress={onToggleControls}
+          onPress={handleVisiblePress}
           onLongPress={holdSpeedEnabled ? handleHoldSpeedStart : undefined}
           onPressOut={holdSpeedEnabled ? handleHoldSpeedEnd : undefined}
           delayLongPress={CONTROLS_CONSTANTS.HOLD_SPEED_DELAY}
@@ -347,7 +387,10 @@ export const GestureOverlay = ({
         />
       ) : (
         <Pressable
-          onTouchStart={handleTouchStart}
+          onTouchStart={(e) => {
+            lastTapXRef.current = e.nativeEvent.pageX;
+            handleTouchStart(e);
+          }}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           // A cancelled touch (backgrounding, a system gesture) never

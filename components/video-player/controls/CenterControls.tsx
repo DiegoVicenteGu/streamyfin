@@ -4,6 +4,7 @@ import { Platform, TouchableOpacity, View } from "react-native";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
+import { useLearnSettings } from "@/learn/store/settings";
 import { useSettings } from "@/utils/atoms/settings";
 import AudioSlider from "./AudioSlider";
 import BrightnessSlider from "./BrightnessSlider";
@@ -42,6 +43,8 @@ export const CenterControls: FC<CenterControlsProps> = ({
   goToNextChapter,
 }) => {
   const { settings } = useSettings();
+  // learn: the skip buttons give way to double-tap seeking.
+  const learnDoubleTap = useLearnSettings().doubleTapSeek;
   const insets = useControlsSafeAreaInsets();
 
   return (
@@ -73,7 +76,7 @@ export const CenterControls: FC<CenterControlsProps> = ({
         </View>
       )}
 
-      {!Platform.isTV && (
+      {!Platform.isTV && !learnDoubleTap && (
         <TouchableOpacity onPress={handleSkipBackward}>
           <View
             style={{
@@ -147,7 +150,7 @@ export const CenterControls: FC<CenterControlsProps> = ({
         </TouchableOpacity>
       )}
 
-      {!Platform.isTV && (
+      {!Platform.isTV && !learnDoubleTap && (
         <TouchableOpacity onPress={handleSkipForward}>
           <View
             style={{

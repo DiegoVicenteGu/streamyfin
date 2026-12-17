@@ -110,6 +110,14 @@ function SettingsMobile() {
 
         <View className='mb-4'>
           <ListGroup title={t("home.settings.categories.title")}>
+            {/* learn: entry to the language-learning settings. */}
+            {!Platform.isTV && (
+              <ListItem
+                onPress={() => router.push("/settings/learn/page")}
+                showArrow
+                title='Modo aprendizaje'
+              />
+            )}
             <ListItem
               onPress={() => router.push("/settings/playback-controls/page")}
               showArrow
