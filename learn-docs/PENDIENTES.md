@@ -13,7 +13,9 @@
 
 Todo en código propio (`learn/`), con un enganche mínimo en la pantalla de login.
 
-**Cuándo:** junto a la Fase 2, que ya compila y prueba cambios de JS.
+**Dato nuevo:** la app oficial tampoco los encuentra, así que es el comportamiento de upstream en iOS y no un fallo del fork.
+
+**Cuándo:** el próximo build de la Fase 2.
 
 ### 2. Reproductor: doble toque a los lados para avanzar o retroceder 10 s
 **Quiere:** doble toque en la mitad derecha = +10 s, en la izquierda = −10 s, en lugar de los botones de avanzar/retrasar. Con un indicador visual, como en YouTube.
@@ -22,7 +24,7 @@ Todo en código propio (`learn/`), con un enganche mínimo en la pantalla de log
 
 **Ojo:** en la capa de subtítulos un toque sobre una palabra abre el panel. El doble toque solo funcionará **fuera** de la zona de subtítulos.
 
-**Cuándo:** Fase 2.
+**Estado:** ✅ hecho en `35f8a8f`, y quitados los botones de salto. Se desactiva en Ajustes → Modo aprendizaje.
 
 ## Técnicos
 
@@ -30,3 +32,10 @@ Todo en código propio (`learn/`), con un enganche mínimo en la pantalla de log
 - [ ] Decidir el nombre definitivo y el bundle ID antes de la Fase 3, cuando ya haya palabras guardadas.
 - [ ] El PC está también conectado al WiFi `sercommBA3530_5G`. Con IPv6 activo en el Ethernet, quizá sobre: probar a desconectarlo.
 - [ ] Contraseña de administración del router: sigue siendo la de fábrica. Recomendado cambiarla.
+- [ ] **Runner `xcode-27`:** el 17/12 no hubo máquina libre y el job nativo se canceló a los 15 min ("not acquired by Runner"). Si se repite, cambiar `runs-on` a `macos-26`.
+  - **Cómo se resolvió:** como la huella Expo era la misma, se copió el `native.ipa` a la release del hash nuevo.
+- [ ] **Bazarr:**
+  - Ya instalado: servicio en `C:\Bazarr`, interfaz en `http://localhost:6767`.
+  - Configuración: perfil "Inglés + Español", Sonarr y Radarr, ffsubsync, extracción de subtítulos internos de texto.
+  - **Falta:** la autenticación está desactivada. Ponerle usuario y contraseña desde Settings → General.
+  - **Falta:** crear una cuenta gratuita de OpenSubtitles.com y meterla en Providers, porque es el proveedor con más subtítulos.
