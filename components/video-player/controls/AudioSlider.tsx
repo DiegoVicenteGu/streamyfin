@@ -112,6 +112,9 @@ const AudioSlider: React.FC<AudioSliderProps> = ({ setVisibility }) => {
         color='#FDFDFD'
         style={{
           marginLeft: 8,
+          // learn: the slider is drawn rotated 270° (vertical); turn the
+          // speaker back so it reads upright on screen.
+          transform: [{ rotate: "90deg" }],
         }}
       />
     </View>
