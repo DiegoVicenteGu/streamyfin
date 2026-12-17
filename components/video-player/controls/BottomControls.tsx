@@ -5,13 +5,14 @@ import type {
 } from "@jellyfin/sdk/lib/generated-client";
 import { type FC, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { Slider } from "react-native-awesome-slider";
 import { type SharedValue } from "react-native-reanimated";
 import { ChapterList } from "@/components/chapters/ChapterList";
 import { ChapterTicks } from "@/components/chapters/ChapterTicks";
 import { Text } from "@/components/common/Text";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
+import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import {
   chapterMarkers,
   chapterNameAt,
@@ -97,6 +98,14 @@ export const BottomControls: FC<BottomControlsProps> = ({
 }) => {
   const { t } = useTranslation();
   const insets = useControlsSafeAreaInsets();
+  // learn: in portrait the home indicator sits over the last line (time
+  // left, "ends at"); keep the whole bottom inset there. Landscape is as it was.
+  const deviceInsets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const bottomOffset =
+    windowHeight > windowWidth
+      ? deviceInsets.bottom + 8
+      : Math.max(insets.bottom - 17, 0);
   const [chapterListVisible, setChapterListVisible] = useState(false);
 
   const chapterMarkerList = useMemo(
@@ -131,7 +140,7 @@ export const BottomControls: FC<BottomControlsProps> = ({
           position: "absolute",
           right: insets.right,
           left: insets.left,
-          bottom: Math.max(insets.bottom - 17, 0),
+          bottom: bottomOffset,
         },
       ]}
       className={"flex flex-col px-2"}
