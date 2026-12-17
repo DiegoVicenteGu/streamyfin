@@ -65,8 +65,10 @@ jobs:
             echo "::error::Fingerprint has no Expo config"; exit 1
           fi
           expo_hash=$(jq -r .hash <<<"$out")
-          # Our own native inputs the Expo fingerprint does not see.
-          own_hash=$(cat .github/workflows/learn-ios.yml $(find learn/config learn/native -type f 2>/dev/null | sort) | sha256sum | cut -c1-16)
+          # Our own native inputs the Expo fingerprint does not see. The workflow
+          # itself is left out, so editing it alone reuses the binary; run with
+          # full_build when a change to it affects the native build.
+          own_hash=$(cat /dev/null $(find learn/config learn/native -type f 2>/dev/null | sort) | sha256sum | cut -c1-16)
           fp=$(echo "$expo_hash-$own_hash" | sha256sum | cut -c1-16)
           echo "Expo fingerprint: $expo_hash  own: $own_hash  -> $fp"
           echo "fp=$fp" >> "$GITHUB_OUTPUT"
@@ -176,10 +178,10 @@ jobs:
         run: |
           gh release view app >/dev/null 2>&1 || \
             gh release create app --target "$GITHUB_SHA" --title "Streamyfin Learn (latest build)" \
-              --notes "Latest build. Install with SideStore: see learn-docs/INSTALAR-SIDESTORE.md"
+              --notes "Latest build. Install with AltStore: see learn-docs/INSTALAR.md"
           gh release upload app build/StreamyfinLearn.ipa build/sidestore.json --clobber
           gh release edit app --notes "Build #${{ github.run_number }} · commit ${GITHUB_SHA::7} · native $FP · $(date -u +%Y-%m-%dT%H:%MZ)
-          Install with SideStore: see learn-docs/INSTALAR-SIDESTORE.md"
+          Install with AltStore: see learn-docs/INSTALAR.md"
       - uses: actions/upload-artifact@v4
         with:
           name: StreamyfinLearn-ipa-${{ github.run_number }}
