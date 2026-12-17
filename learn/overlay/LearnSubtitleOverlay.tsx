@@ -9,7 +9,13 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import type { MpvPlayerViewRef } from "@/modules";
@@ -32,6 +38,7 @@ type Props = {
   speed: number;
   subtitleDelay: number;
   showControls: boolean;
+  isZoomedToFill?: boolean;
   play: () => void;
   pause: () => void;
   playerRef: RefObject<MpvPlayerViewRef | null>;
@@ -80,6 +87,7 @@ type Selection = {
 export const LearnSubtitleOverlay = (props: Props) => {
   const settings = useLearnSettings();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const tracks = useLearnTracks({
     enabled: settings.enabled,
     api: props.api,
@@ -175,7 +183,23 @@ export const LearnSubtitleOverlay = (props: Props) => {
 
   if (!settings.enabled || tracks.status !== "ready") return null;
 
-  const bottom = (props.showControls ? 110 : 18) + insets.bottom;
+  // Where the picture is drawn. With bars above and below (portrait), the
+  // lines go in the bar under the picture, clear of the video and of the
+  // controls at the bottom of the screen; otherwise at the foot of the screen.
+  const video = props.mediaSource?.MediaStreams?.find(
+    (s) => s.Type === "Video",
+  );
+  const videoAspect =
+    video?.Width && video?.Height ? video.Width / video.Height : 16 / 9;
+  const letterboxed =
+    !props.isZoomedToFill && windowWidth / windowHeight < videoAspect;
+  const videoBottom = letterboxed
+    ? (windowHeight + windowWidth / videoAspect) / 2
+    : windowHeight;
+  const placement = letterboxed
+    ? { top: videoBottom + 12 }
+    : { bottom: (props.showControls ? 110 : 18) + insets.bottom };
+  const sideMargin = letterboxed ? 12 : 40;
 
   return (
     <View
@@ -187,6 +211,7 @@ export const LearnSubtitleOverlay = (props: Props) => {
           text={selectedText}
           selection={selection}
           topInset={insets.top}
+          wide={letterboxed}
           onClose={close}
         />
       )}
@@ -194,9 +219,9 @@ export const LearnSubtitleOverlay = (props: Props) => {
         pointerEvents='box-none'
         style={{
           position: "absolute",
-          left: 40 + insets.left,
-          right: 40 + insets.right,
-          bottom,
+          left: sideMargin + insets.left,
+          right: sideMargin + insets.right,
+          ...placement,
           alignItems: "center",
         }}
       >
@@ -281,11 +306,13 @@ const StudyPanel = ({
   text,
   selection,
   topInset,
+  wide,
   onClose,
 }: {
   text: string;
   selection: Selection;
   topInset: number;
+  wide: boolean;
   onClose: () => void;
 }) => (
   <View
@@ -293,8 +320,8 @@ const StudyPanel = ({
       position: "absolute",
       top: 12 + topInset,
       alignSelf: "center",
-      width: "70%",
-      maxHeight: "55%",
+      width: wide ? "92%" : "70%",
+      maxHeight: wide ? "40%" : "55%",
       backgroundColor: "rgba(20,20,24,0.95)",
       borderRadius: 14,
       padding: 16,

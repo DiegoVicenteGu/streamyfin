@@ -2187,6 +2187,7 @@ export default function DirectPlayerPage() {
                 speed={currentPlaybackSpeed}
                 subtitleDelay={subtitleDelay}
                 showControls={showControls}
+                isZoomedToFill={isZoomedToFill}
                 play={play}
                 pause={pause}
                 playerRef={videoRef}

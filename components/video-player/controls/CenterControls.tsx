@@ -55,7 +55,9 @@ export const CenterControls: FC<CenterControlsProps> = ({
         left: insets.left,
         right: insets.right,
         flexDirection: "row",
-        justifyContent: "space-between",
+        // learn: with the skip buttons gone, play would sit at the left edge.
+        justifyContent:
+          learnDoubleTap && !hasChapters ? "center" : "space-between",
         alignItems: "center",
         transform: [{ translateY: -22.5 }],
         paddingHorizontal: hasChapters ? "18%" : "28%",
