@@ -39,3 +39,6 @@ Todo en código propio (`learn/`), con un enganche mínimo en la pantalla de log
   - Configuración: perfil "Inglés + Español", Sonarr y Radarr, ffsubsync, extracción de subtítulos internos de texto.
   - **Falta:** la autenticación está desactivada. Ponerle usuario y contraseña desde Settings → General.
   - **Falta:** crear una cuenta gratuita de OpenSubtitles.com y meterla en Providers, porque es el proveedor con más subtítulos.
+- [ ] **Workflows de upstream reactivados:** el 17/12 aparecieron activos de nuevo Build Apps, CodeQL, Translation Sync, Seerr types, Trivy e Issue Form Versions. "Update Issue Form Versions" se disparó al publicar la release `dict-v1`.
+  - Se volvieron a desactivar.
+  - Si vuelve a pasar, desactivar todos salvo "Learn iOS" con `gh workflow disable`.
