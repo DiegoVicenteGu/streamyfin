@@ -1,4 +1,4 @@
-// Fork-only overrides for the language-learning build ("Streamyfin Learn").
+// Fork-only overrides for the language-learning build (Lingoflix).
 //
 // Everything the fork changes in the Expo config lives here, so upstream's
 // app.json and app.config.ts stay untouched except for one call, and merges
@@ -9,11 +9,11 @@
 // info, App Groups) and spends one of its 10 weekly App IDs per extension.
 import type { ExpoConfig } from "expo/config";
 
-// Provisional: the display name can change at any time; the bundle identifier
+// Settled on 2026-12-17. The display name can change at any time; the bundle identifier
 // should be settled before saved words exist, since changing it installs a new
 // app with empty storage.
-export const LEARN_APP_NAME = "Streamyfin Learn";
-export const LEARN_BUNDLE_ID = "com.diegovicentegu.streamyfinlearn";
+export const LEARN_APP_NAME = "Lingoflix";
+export const LEARN_BUNDLE_ID = "com.diegovicentegu.lingoflix";
 
 // Plugins that add an app extension or a paid-team capability.
 const REMOVED_PLUGINS = new Set([

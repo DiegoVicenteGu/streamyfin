@@ -34,8 +34,10 @@ const name = String(info.CFBundleDisplayName ?? info.CFBundleName);
 const base = `https://github.com/${repo}/releases/download/app`;
 
 const source = {
-  name: `${name} (fork personal)`,
-  identifier: `${bundleIdentifier}.source`,
+  name: "Lingoflix (fork personal)",
+  // Fixed: AltStore keys the added source on it, and the app's bundle id
+  // changed once (Streamyfin Learn → Lingoflix) under the same source URL.
+  identifier: "com.diegovicentegu.streamyfinlearn.source",
   subtitle: "Build personal de Streamyfin con subtítulos para aprender idiomas",
   website: `https://github.com/${repo}`,
   apps: [
