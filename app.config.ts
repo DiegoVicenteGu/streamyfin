@@ -3,6 +3,7 @@
 import "tsx/cjs";
 import { execFileSync } from "node:child_process";
 import type { ConfigContext, ExpoConfig } from "expo/config";
+import { applyLearnFork } from "./learn/config/learnFork";
 
 // Build metadata, injected into `extra.build` and read at runtime via
 // expo-constants (see utils/version.ts). Sources in priority order:
@@ -104,8 +105,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     };
   }
 
-  return {
+  return applyLearnFork({
     ...(Object.keys(androidConfig).length > 0 && { android: androidConfig }),
     ...config,
-  } as ExpoConfig;
+  } as ExpoConfig);
 };

@@ -1,0 +1,187 @@
+name: 📚 Learn iOS (unsigned IPA for SideStore)
+
+# Fork-only workflow. Builds an unsigned iPhone IPA and publishes it, with a
+# SideStore source, on the "app" release:
+#   https://github.com/<owner>/<repo>/releases/download/app/StreamyfinLearn.ipa
+#   https://github.com/<owner>/<repo>/releases/download/app/sidestore.json
+#
+# macOS minutes are the scarce resource. The native project is fingerprinted;
+# a native IPA built earlier with the same fingerprint is kept on a
+# "native-<fp>" release and reused: this commit's JS is repacked into it on
+# Linux in a few minutes. macOS only runs when native code changes (or on a
+# manual full build).
+
+on:
+  workflow_dispatch:
+    inputs:
+      full_build:
+        description: Build the native app on macOS even if the fingerprint matches
+        type: boolean
+        default: false
+  push:
+    branches: [learn]
+    paths-ignore:
+      - "learn-docs/**"
+      - "**/*.md"
+
+concurrency:
+  group: learn-ios-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  BUN_VERSION: "1.4.5"
+  EXPO_PUBLIC_GIT_BRANCH: ${{ github.ref_name }}
+  EXPO_PUBLIC_GIT_COMMIT: ${{ github.sha }}
+  EXPO_PUBLIC_GIT_RUN_NUMBER: ${{ github.run_number }}
+
+jobs:
+  fingerprint:
+    name: 🧬 Fingerprint
+    runs-on: ubuntu-latest
+    outputs:
+      fp: ${{ steps.hash.outputs.fp }}
+      native_exists: ${{ steps.find.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+      - run: bun install --frozen-lockfile
+      - name: Hash the native project
+        id: hash
+        run: |
+          out=$(EXPO_TV=0 bunx @expo/fingerprint fingerprint:generate --platform ios)
+          if ! jq -e 'any(.sources[]; .id == "expoConfig")' <<<"$out" >/dev/null; then
+            echo "::error::Fingerprint has no Expo config"; exit 1
+          fi
+          expo_hash=$(jq -r .hash <<<"$out")
+          # Our own native inputs the Expo fingerprint does not see.
+          own_hash=$(cat .github/workflows/learn-ios.yml $(find learn/config learn/native -type f 2>/dev/null | sort) | sha256sum | cut -c1-16)
+          fp=$(echo "$expo_hash-$own_hash" | sha256sum | cut -c1-16)
+          echo "Expo fingerprint: $expo_hash  own: $own_hash  -> $fp"
+          echo "fp=$fp" >> "$GITHUB_OUTPUT"
+      - name: Look for a native IPA with this fingerprint
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FP: ${{ steps.hash.outputs.fp }}
+        run: |
+          if [ "${{ inputs.full_build }}" != "true" ] && \
+             gh release view "native-$FP" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx native.ipa; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"; echo "Reusing native-$FP"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"; echo "Native build needed"
+          fi
+
+  build-native:
+    name: 🍎 Native build (macOS)
+    needs: fingerprint
+    if: needs.fingerprint.outputs.native_exists != 'true'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      FP: ${{ needs.fingerprint.outputs.fp }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Show Xcode
+        run: xcodebuild -version && ls -d /Applications/Xcode*.app
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-bun-
+      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/setup-ccache
+        with:
+          key: learn-ios
+      - name: Metal toolchain
+        run: bun run ios:install-metal-toolchain
+      - name: Prebuild
+        run: bun run prebuild
+      - name: Show entitlements and extensions after prebuild
+        run: |
+          for f in ios/*/*.entitlements; do echo "== $f"; cat "$f"; done
+          grep -n "PRODUCT_BUNDLE_IDENTIFIER" ios/*.xcodeproj/project.pbxproj | sort -u
+      - name: Build unsigned IPA
+        env:
+          EXPO_TV: 0
+        run: bun run ios:unsigned-build
+      - name: Check the IPA
+        run: |
+          ipa=$(ls build/*.ipa | head -1)
+          ls -la "$ipa"
+          unzip -l "$ipa" | grep -E "Payload/[^/]+\.app/(Info\.plist|PlugIns/[^/]+/Info\.plist)$"
+          cp "$ipa" native.ipa
+      - name: Store it on the native-${{ env.FP }} release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "native-$FP" >/dev/null 2>&1 || \
+            gh release create "native-$FP" --prerelease --target "$GITHUB_SHA" \
+              --title "native $FP" --notes "Native IPA reused by later JS-only builds. Do not install this one."
+          gh release upload "native-$FP" native.ipa --clobber
+      - if: always()
+        run: ccache --show-stats || true
+
+  publish:
+    name: 📦 Repack + publish
+    needs: [fingerprint, build-native]
+    if: always() && needs.fingerprint.result == 'success' && needs.build-native.result != 'failure' && needs.build-native.result != 'cancelled'
+    runs-on: ubuntu-latest
+    env:
+      FP: ${{ needs.fingerprint.outputs.fp }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+      - run: bun install --frozen-lockfile
+      - name: Download the native IPA
+        run: gh release download "native-$FP" -R "$GITHUB_REPOSITORY" -p native.ipa -D "$RUNNER_TEMP"
+      - name: Repack with this commit's JS
+        env:
+          NODE_ENV: production
+          EXPO_TV: "0"
+          # Every build gets a higher CFBundleVersion, so SideStore sees an update.
+          REPACK_IOS_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p build
+          bunx repack-app -p ios --source-app "$RUNNER_TEMP/native.ipa" -w "$RUNNER_TEMP/repack" -o build/StreamyfinLearn.ipa .
+      - name: Write the SideStore source
+        run: bun learn/ci/make-sidestore-source.ts build/StreamyfinLearn.ipa build/sidestore.json
+      - name: Publish on the "app" release
+        run: |
+          gh release view app >/dev/null 2>&1 || \
+            gh release create app --target "$GITHUB_SHA" --title "Streamyfin Learn (latest build)" \
+              --notes "Latest build. Install with SideStore: see learn-docs/INSTALAR-SIDESTORE.md"
+          gh release upload app build/StreamyfinLearn.ipa build/sidestore.json --clobber
+          gh release edit app --notes "Build #${{ github.run_number }} · commit ${GITHUB_SHA::7} · native $FP · $(date -u +%Y-%m-%dT%H:%MZ)
+          Install with SideStore: see learn-docs/INSTALAR-SIDESTORE.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreamyfinLearn-ipa-${{ github.run_number }}
+          path: build/StreamyfinLearn.ipa
+          retention-days: 14
