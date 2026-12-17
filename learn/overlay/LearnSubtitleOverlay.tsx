@@ -9,13 +9,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import type { MpvPlayerViewRef } from "@/modules";
@@ -25,6 +19,7 @@ import type { Cue } from "../subtitles/parse";
 import { normalizeWord, type Token, tokenize } from "../subtitles/tokenize";
 import { useCueClock } from "../subtitles/useCueClock";
 import { useLearnTracks } from "../subtitles/useLearnTracks";
+import { StudyPanel } from "./StudyPanel";
 
 type Props = {
   api: Api | null | undefined;
@@ -209,7 +204,14 @@ export const LearnSubtitleOverlay = (props: Props) => {
       {selection && (
         <StudyPanel
           text={selectedText}
-          selection={selection}
+          phrase={selection.from !== selection.to}
+          sentence={selection.cue.lines.join(" ")}
+          subtitleTranslation={selection.secondary}
+          context={{
+            itemId: props.itemId ?? null,
+            title: props.itemTitle ?? null,
+            position: selection.cue.start,
+          }}
           topInset={insets.top}
           wide={letterboxed}
           onClose={close}
@@ -301,66 +303,3 @@ export const LearnSubtitleOverlay = (props: Props) => {
     </View>
   );
 };
-
-const StudyPanel = ({
-  text,
-  selection,
-  topInset,
-  wide,
-  onClose,
-}: {
-  text: string;
-  selection: Selection;
-  topInset: number;
-  wide: boolean;
-  onClose: () => void;
-}) => (
-  <View
-    style={{
-      position: "absolute",
-      top: 12 + topInset,
-      alignSelf: "center",
-      width: wide ? "92%" : "70%",
-      maxHeight: wide ? "40%" : "55%",
-      backgroundColor: "rgba(20,20,24,0.95)",
-      borderRadius: 14,
-      padding: 16,
-    }}
-  >
-    <ScrollView>
-      <Text style={{ color: "white", fontSize: 26, fontWeight: "700" }}>
-        {text}
-      </Text>
-      {!selection.phrase && (
-        <Text style={{ color: "#9ca3af", fontSize: 12, marginTop: 2 }}>
-          Mantén pulsada una palabra y toca otra para elegir una frase
-        </Text>
-      )}
-      <Text style={{ color: "#d1d5db", fontSize: 15, marginTop: 12 }}>
-        {selection.cue.lines.join(" ")}
-      </Text>
-      {selection.secondary.length > 0 && (
-        <Text style={{ color: "#fde68a", fontSize: 15, marginTop: 6 }}>
-          {selection.secondary}
-        </Text>
-      )}
-      <Text style={{ color: "#6b7280", fontSize: 12, marginTop: 12 }}>
-        Diccionario y traducción llegarán en la fase 3
-      </Text>
-    </ScrollView>
-    <Pressable
-      onPress={onClose}
-      style={{
-        marginTop: 12,
-        backgroundColor: "#7c3aed",
-        borderRadius: 10,
-        paddingVertical: 10,
-        alignItems: "center",
-      }}
-    >
-      <Text style={{ color: "white", fontWeight: "600", fontSize: 16 }}>
-        Seguir viendo
-      </Text>
-    </Pressable>
-  </View>
-);

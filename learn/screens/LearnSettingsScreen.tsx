@@ -1,6 +1,6 @@
 // Settings → Modo aprendizaje. Tapping the version row 7 times opens the
 // hidden debug screen.
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SettingSwitch } from "@/components/common/SettingSwitch";
 import { Text } from "@/components/common/Text";
@@ -13,8 +13,10 @@ import {
   useSettings,
   VideoPlayer,
 } from "@/utils/atoms/settings";
+import { ensureDictionary, useDictState } from "../dict/dictionary";
 import { updateLearnSettings, useLearnSettings } from "../store/settings";
 import { LEARN_PHASE } from "../version";
+import { countWords, useSavedWordsVersion } from "../words/store";
 
 export const LEARN_SETTINGS_ROUTE = "/settings/learn/page";
 export const LEARN_DEBUG_ROUTE = "/settings/learn/debug";
@@ -28,6 +30,23 @@ export default function LearnSettingsScreen() {
   const { settings, updateSettings } = useSettings();
   const taps = useRef({ n: 0, at: 0 });
   const classic = getActiveVideoPlayer(settings) === VideoPlayer.MPV;
+  const dict = useDictState();
+  const wordsVersion = useSavedWordsVersion();
+  const [wordCount, setWordCount] = useState<number | null>(null);
+  useEffect(() => {
+    countWords()
+      .then(setWordCount)
+      .catch(() => setWordCount(null));
+  }, [wordsVersion]);
+
+  const dictLabel =
+    dict.status === "ready"
+      ? "Descargado"
+      : dict.status === "downloading"
+        ? "Descargando…"
+        : dict.status === "error"
+          ? "Error, toca para reintentar"
+          : "Toca para descargar (25 MB)";
 
   const onVersionTap = () => {
     const now = Date.now();
@@ -82,6 +101,18 @@ export default function LearnSettingsScreen() {
             title='Tamaño de letra'
             value={`${learn.fontSize}`}
             onPress={nextFont}
+          />
+        </ListGroup>
+
+        <ListGroup title='Diccionario y palabras'>
+          <ListItem
+            title='Diccionario inglés → español'
+            value={dictLabel}
+            onPress={() => void ensureDictionary().catch(() => {})}
+          />
+          <ListItem
+            title='Palabras guardadas'
+            value={wordCount === null ? "—" : String(wordCount)}
           />
         </ListGroup>
 
