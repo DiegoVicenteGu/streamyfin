@@ -172,6 +172,27 @@ jobs:
         run: |
           mkdir -p build
           bunx repack-app -p ios --source-app "$RUNNER_TEMP/native.ipa" -w "$RUNNER_TEMP/repack" -o build/StreamyfinLearn.ipa .
+      # AltStore offers an update only when the version string changes, and
+      # every build here is 0.56.0: make it 0.56.<run number>. The IPA is
+      # unsigned, AltStore signs it on install, so editing Info.plist is fine.
+      - name: Give the build its own version
+        run: |
+          python3 - build/StreamyfinLearn.ipa "$GITHUB_RUN_NUMBER" <<'PY'
+          import os, plistlib, re, sys, zipfile
+          ipa, run = sys.argv[1], sys.argv[2]
+          tmp = ipa + ".tmp"
+          with zipfile.ZipFile(ipa) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as out:
+              for info in src.infolist():
+                  data = src.read(info)
+                  if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", info.filename):
+                      plist = plistlib.loads(data)
+                      base = plist["CFBundleShortVersionString"].rsplit(".", 1)[0]
+                      plist["CFBundleShortVersionString"] = f"{base}.{run}"
+                      print("version", plist["CFBundleShortVersionString"], "build", plist.get("CFBundleVersion"))
+                      data = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY)
+                  out.writestr(info, data)
+          os.replace(tmp, ipa)
+          PY
       - name: Write the SideStore source
         run: bun learn/ci/make-sidestore-source.ts build/StreamyfinLearn.ipa build/sidestore.json
       - name: Publish on the "app" release
