@@ -47,6 +47,15 @@ const applyLearnForkTV = (config: ExpoConfig): ExpoConfig => {
   if (Number.isInteger(build) && build > 0) {
     config.version = config.version?.replace(/\.\d+$/, `.${build}`);
   }
+  // The launcher banner says Lingoflix, not Streamyfin.
+  config.plugins = (config.plugins ?? []).map((plugin) =>
+    Array.isArray(plugin) && plugin[0] === "@react-native-tvos/config-tv"
+      ? [
+          plugin[0],
+          { ...plugin[1], androidTVBanner: "./learn/assets/tv-banner.png" },
+        ]
+      : plugin,
+  );
   return config;
 };
 

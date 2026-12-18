@@ -342,7 +342,10 @@ class MPVLayerRenderer(
             when {
                 isEmulator() -> mpv?.setOptionString("hwdec", "no")
                 isTv -> {
-                    mpv?.setOptionString("hwdec", "mediacodec")
+                    // Lingoflix fork: copy, not zero-copy. The MStar decoder
+                    // of a Xiaomi TV hands the GL texture frames in a layout
+                    // mpv samples as stripes; the copy path draws them right.
+                    mpv?.setOptionString("hwdec", "mediacodec-copy")
                     mpv?.setOptionString("profile", "fast")
                     // Don't retain already-played content for backward
                     // seeking over a network source — Jellyfin can re-fetch
