@@ -349,7 +349,7 @@ export const LearnSubtitleOverlay = (props: Props) => {
             borderRadius: 8,
           }}
         >
-          ← → palabra · ↑ ↓ alargar o acortar · OK ver · Atrás volver
+          ← → Palabra · ↑ ↓ Seleccionar
         </Text>
       )}
       {!isTV && selection && (
