@@ -4,6 +4,11 @@ import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { useTVBackPress } from "@/hooks/useTVBackPress";
 import { useTVEventHandler } from "@/hooks/useTVEventHandler";
 import i18n from "@/i18n";
+import {
+  isTVStudyActive,
+  tvStudyBack,
+  tvStudyTakesKey,
+} from "@/learn/player/tvStudy";
 import { useSettings } from "@/utils/atoms/settings";
 
 interface UseRemoteControlProps {
@@ -122,6 +127,8 @@ export function useRemoteControl({
   // BackHandler owns player exit: Android TV sends hardware back here, and
   // react-native-tvos maps the Apple TV menu button to the same API.
   useTVBackPress(() => {
+    // learn: Back steps out of choosing a word before anything else.
+    if (tvStudyBack()) return true;
     if (showControlsRef.current && onHideControlsRef.current) {
       // Controls are visible, so the first back press only hides them.
       onHideControlsRef.current();
@@ -172,6 +179,9 @@ export function useRemoteControl({
       return;
     }
 
+    // learn: while a word is being chosen every key belongs to the study.
+    if (isTVStudyActive()) return;
+
     // Handle play/pause button press on TV remote
     if (evt.eventType === "playPause") {
       togglePlay?.();
@@ -210,6 +220,8 @@ export function useRemoteControl({
       if (evt.eventType === "select" || evt.eventType === "enter") {
         return;
       }
+      // learn: ↑ chooses a word, ← replays the previous line.
+      if (tvStudyTakesKey(evt.eventType)) return;
       // Minimal seek mode for left/right
       if (evt.eventType === "left" && onMinimalSeekLeft) {
         onMinimalSeekLeft();

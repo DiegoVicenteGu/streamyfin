@@ -31,6 +31,7 @@ import {
   useRemoteSubtitles,
 } from "@/hooks/useRemoteSubtitles";
 import { useTVBackPress } from "@/hooks/useTVBackPress";
+import { updateLearnSettings, useLearnSettings } from "@/learn/store/settings";
 import { useSettings } from "@/utils/atoms/settings";
 import { tvSubtitleModalAtom } from "@/utils/atoms/tvSubtitleModal";
 import { deferToMicrotask } from "@/utils/deferToMicrotask";
@@ -786,6 +787,18 @@ export default function TVSubtitleModal() {
     [],
   );
 
+  // learn: the study subtitles, on or off, ahead of the tracks.
+  const learnEnabled = useLearnSettings().enabled;
+  const toggleStudy = useCallback(() => {
+    updateLearnSettings({ enabled: !learnEnabled });
+    // Turned off, the player draws the chosen track again.
+    handleTrackSelect(
+      learnEnabled
+        ? (trackOptionsRef.current.find((o) => o.selected) ?? {})
+        : {},
+    );
+  }, [learnEnabled, handleTrackSelect]);
+
   const trackOptions = useMemo(() => {
     const noneOption = {
       label: t("item_card.subtitles.none"),
@@ -807,6 +820,8 @@ export default function TVSubtitleModal() {
     }));
     return [noneOption, ...options];
   }, [subtitleTracks, currentSubtitleIndex, t, modalState]);
+  const trackOptionsRef = useRef(trackOptions);
+  trackOptionsRef.current = trackOptions;
 
   if (!modalState) {
     return null;
@@ -864,6 +879,12 @@ export default function TVSubtitleModal() {
                   style={styles.tracksScroll}
                   contentContainerStyle={styles.tracksScrollContent}
                 >
+                  <TVTrackCard
+                    label={learnEnabled ? "Estudio: sí" : "Estudio: no"}
+                    sublabel='Inglés para elegir palabras'
+                    selected={learnEnabled}
+                    onPress={toggleStudy}
+                  />
                   {trackOptions.map((option, index) => (
                     <TVTrackCard
                       key={option.value}

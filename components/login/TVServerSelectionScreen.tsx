@@ -5,6 +5,7 @@ import { Alert, ScrollView, View } from "react-native";
 import { useMMKVString } from "react-native-mmkv";
 import { Text } from "@/components/common/Text";
 import { useScaledTVTypography } from "@/constants/TVTypography";
+import { LEARN_APP_NAME } from "@/learn/config/learnFork";
 import { scaleSize } from "@/utils/scaleSize";
 import type { SavedServer } from "@/utils/secureCredentials";
 import { TVAddIcon } from "./TVAddIcon";
@@ -87,7 +88,8 @@ export const TVServerSelectionScreen: React.FC<
             marginBottom: scaleSize(8),
           }}
         >
-          Streamyfin
+          {/* learn: the fork's name (learn/config/learnFork.ts). */}
+          {LEARN_APP_NAME}
         </Text>
         <Text
           style={{

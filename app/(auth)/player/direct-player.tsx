@@ -2170,7 +2170,7 @@ export default function DirectPlayerPage() {
                 />
               ))}
             {/* learn: own tappable subtitles (learn/overlay). */}
-            {isMounted === true && item && !isPipMode && !Platform.isTV && (
+            {isMounted === true && item && !isPipMode && (
               <LearnSubtitleOverlay
                 api={api}
                 itemId={item.Id}
@@ -2190,6 +2190,7 @@ export default function DirectPlayerPage() {
                 isZoomedToFill={isZoomedToFill}
                 play={play}
                 pause={pause}
+                seek={seek}
                 playerRef={videoRef}
               />
             )}
