@@ -1,8 +1,9 @@
 // Saved words and phrases, with the context they were met in. Local SQLite
-// (Documents/SQLite/lingoflix.db); the backend sync of phase 4 reads and
-// marks rows here, and phase 5's review list and Anki export read them.
+// (Documents/SQLite/lingoflix.db). Detailed explanations land in
+// `explanation`; phase 5's review list and Anki export read them.
 import type { SQLiteDatabase } from "expo-sqlite";
 import { useSyncExternalStore } from "react";
+import { explanationKey } from "../ai/prompt";
 import { learnLog } from "../debug/log";
 
 export type SavedWord = {
@@ -20,7 +21,7 @@ export type SavedWord = {
   /** Seconds into the item where the line starts. */
   position: number | null;
   createdAt: number;
-  /** Phase 4: explanation from the LLM, JSON, once fetched. */
+  /** Detailed explanation from Claude, JSON (`Explanation`), once fetched. */
   explanation: string | null;
   syncedAt: number | null;
 };
@@ -28,7 +29,8 @@ export type SavedWord = {
 const DB_NAME = "lingoflix.db";
 
 let dbPromise: Promise<SQLiteDatabase> | null = null;
-const getDb = () => {
+/** Shared with the explanation cache and queue in `../ai/store`. */
+export const getDb = () => {
   if (!dbPromise) {
     dbPromise = (async () => {
       const SQLite = await import("expo-sqlite");
@@ -51,6 +53,19 @@ const getDb = () => {
           synced_at INTEGER
         );
         CREATE INDEX IF NOT EXISTS saved_words_text ON saved_words (text COLLATE NOCASE);
+        CREATE TABLE IF NOT EXISTS explanations (
+          key TEXT PRIMARY KEY,
+          json TEXT NOT NULL,
+          model TEXT,
+          created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS explain_queue (
+          key TEXT PRIMARY KEY,
+          input TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT
+        );
       `);
       return db;
     })().catch((e) => {
@@ -68,6 +83,7 @@ const bump = () => {
   version++;
   for (const l of listeners) l();
 };
+export const notifySavedWordsChanged = bump;
 export const useSavedWordsVersion = () =>
   useSyncExternalStore(
     (l) => {
@@ -138,6 +154,11 @@ export const saveWord = async (w: NewSavedWord): Promise<number> => {
       w.position,
       Date.now(),
     ],
+  );
+  // An explanation fetched before saving goes with the word.
+  await db.runAsync(
+    "UPDATE saved_words SET explanation = (SELECT json FROM explanations WHERE key = ?) WHERE id = ?",
+    [explanationKey(w.text, w.sentence), res.lastInsertRowId],
   );
   learnLog("info", "Palabra guardada", { text: w.text, title: w.title });
   bump();

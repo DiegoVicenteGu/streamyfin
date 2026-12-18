@@ -139,6 +139,16 @@ export const LearnSubtitleOverlay = (props: Props) => {
     ? textBetween(selection.lines, selection.from, selection.to)
     : "";
 
+  // The lines around the studied one, as context for the explanation.
+  const neighbours = useMemo(() => {
+    const all = tracks.primary ?? [];
+    const i = selection ? all.indexOf(selection.cue) : -1;
+    const line = (c: Cue | undefined) => (c ? c.lines.join(" ") : "");
+    return i < 0
+      ? { before: "", after: "" }
+      : { before: line(all[i - 1]), after: line(all[i + 1]) };
+  }, [tracks.primary, selection]);
+
   useEffect(() => {
     if (!selection) return;
     const info = {
@@ -183,6 +193,8 @@ export const LearnSubtitleOverlay = (props: Props) => {
           phrase={selection.from !== selection.to}
           sentence={selection.cue.lines.join(" ")}
           subtitleTranslation={selection.secondary}
+          before={neighbours.before}
+          after={neighbours.after}
           context={{
             itemId: props.itemId ?? null,
             title: props.itemTitle ?? null,

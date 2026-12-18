@@ -1,7 +1,7 @@
 // Settings → Modo aprendizaje. Tapping the version row 7 times opens the
 // hidden debug screen.
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 import { SettingSwitch } from "@/components/common/SettingSwitch";
 import { Text } from "@/components/common/Text";
 import { ListGroup } from "@/components/list/ListGroup";
@@ -13,6 +13,10 @@ import {
   useSettings,
   VideoPlayer,
 } from "@/utils/atoms/settings";
+import { AI_MODELS, checkApiKey } from "../ai/client";
+import { clearApiKey, maskKey, setApiKey, useApiKey } from "../ai/key";
+import { drainQueue, startExplainQueue } from "../ai/queue";
+import { queueCount, useExplainVersion } from "../ai/store";
 import { ensureDictionary, useDictState } from "../dict/dictionary";
 import { updateLearnSettings, useLearnSettings } from "../store/settings";
 import { LEARN_PHASE } from "../version";
@@ -47,6 +51,73 @@ export default function LearnSettingsScreen() {
         : dict.status === "error"
           ? "Error, toca para reintentar"
           : "Toca para descargar (25 MB)";
+
+  const apiKey = useApiKey();
+  const explainVersion = useExplainVersion();
+  const [queued, setQueued] = useState(0);
+  const [checkingKey, setCheckingKey] = useState(false);
+  useEffect(() => startExplainQueue(), []);
+  useEffect(() => {
+    queueCount()
+      .then(setQueued)
+      .catch(() => setQueued(0));
+  }, [explainVersion]);
+  const model = AI_MODELS.find((m) => m.id === learn.aiModel) ?? AI_MODELS[0];
+
+  const storeKey = async (raw: string) => {
+    const key = raw.trim();
+    if (!key) return;
+    setCheckingKey(true);
+    const problem = await checkApiKey(key, learn.aiModel);
+    setCheckingKey(false);
+    if (problem) {
+      Alert.alert("Clave no guardada", problem);
+      return;
+    }
+    await setApiKey(key);
+    void drainQueue();
+  };
+
+  const askForKey = () =>
+    Alert.prompt(
+      "Clave de API de Claude",
+      "Créala en console.anthropic.com → API Keys. Se guarda en el llavero del iPhone y solo se envía a Anthropic.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Guardar",
+          onPress: (value?: string) => void storeKey(value ?? ""),
+        },
+      ],
+      "secure-text",
+    );
+
+  const confirmClearKey = () =>
+    Alert.alert(
+      "¿Borrar la clave?",
+      "Las explicaciones nuevas dejarán de funcionar hasta que pongas otra.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Borrar",
+          style: "destructive",
+          onPress: () => void clearApiKey(),
+        },
+      ],
+    );
+
+  const nextModel = () => {
+    const i = AI_MODELS.findIndex((m) => m.id === learn.aiModel);
+    updateLearnSettings({ aiModel: AI_MODELS[(i + 1) % AI_MODELS.length].id });
+  };
+
+  const keyLabel = checkingKey
+    ? "Comprobando…"
+    : !apiKey.loaded
+      ? "—"
+      : apiKey.key
+        ? `Puesta ${maskKey(apiKey.key)}`
+        : "Sin poner";
 
   const onVersionTap = () => {
     const now = Date.now();
@@ -114,6 +185,25 @@ export default function LearnSettingsScreen() {
             title='Palabras guardadas'
             value={wordCount === null ? "—" : String(wordCount)}
           />
+        </ListGroup>
+
+        <ListGroup title='Explicación detallada (Claude)'>
+          <ListItem title='Clave de API' value={keyLabel} onPress={askForKey} />
+          {apiKey.key && (
+            <ListItem
+              title='Borrar la clave'
+              textColor='red'
+              onPress={confirmClearKey}
+            />
+          )}
+          <ListItem title='Modelo' value={model.label} onPress={nextModel} />
+          {queued > 0 && (
+            <ListItem
+              title='En cola sin conexión'
+              value={String(queued)}
+              onPress={() => void drainQueue()}
+            />
+          )}
         </ListGroup>
 
         {!classic && (

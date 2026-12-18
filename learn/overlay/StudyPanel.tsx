@@ -1,12 +1,13 @@
 // The panel shown while studying a word or phrase from the subtitles:
-// offline dictionary, Apple's on-device translation, the system voice, and
-// saving the word with its context.
+// offline dictionary, Apple's on-device translation, the system voice,
+// saving the word with its context, and Claude's detailed explanation.
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   Text,
   View,
 } from "react-native";
@@ -16,6 +17,8 @@ import {
   stopSpeaking,
   translate,
 } from "@/modules/lingo-native";
+import type { Explanation } from "../ai/prompt";
+import { useExplanation } from "../ai/useExplanation";
 import { learnLog } from "../debug/log";
 import {
   ensureDictionary,
@@ -45,6 +48,9 @@ type Props = {
   sentence: string;
   /** The Spanish subtitle line shown with it, if any. */
   subtitleTranslation: string;
+  /** Subtitle lines just before and after, sent as context to Claude. */
+  before: string;
+  after: string;
   context: StudyContext;
   topInset: number;
   wide: boolean;
@@ -127,11 +133,40 @@ const DetailsView = ({ sections }: { sections: DetailSection[] }) => (
   </View>
 );
 
+const ExplanationView = ({ explanation }: { explanation: Explanation }) => (
+  <View style={{ marginTop: 12 }}>
+    <Text style={{ color: "#a78bfa", fontSize: 12 }}>
+      Explicación detallada
+    </Text>
+    <Text style={{ color: "white", fontSize: 16, marginTop: 2 }} selectable>
+      {explanation.meaning}
+    </Text>
+    {explanation.notes.length > 0 && (
+      <Text style={{ color: "#d1d5db", fontSize: 14, marginTop: 6 }} selectable>
+        {explanation.notes}
+      </Text>
+    )}
+    {explanation.examples.map((ex) => (
+      <View key={ex.en} style={{ marginTop: 6 }}>
+        <Text style={{ color: "#e5e7eb", fontSize: 15 }} selectable>
+          {"• "}
+          {ex.en}
+        </Text>
+        <Text style={{ color: "#9ca3af", fontSize: 14, marginLeft: 12 }}>
+          {ex.es}
+        </Text>
+      </View>
+    ))}
+  </View>
+);
+
 export const StudyPanel = ({
   text,
   phrase,
   sentence,
   subtitleTranslation,
+  before,
+  after,
   context,
   topInset,
   wide,
@@ -178,6 +213,19 @@ export const StudyPanel = ({
   }, [text, sentence]);
 
   useEffect(() => () => void stopSpeaking(), []);
+
+  const ai = useExplanation({
+    text,
+    sentence,
+    before,
+    after,
+    title: context.title,
+    position: context.position,
+  });
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (ai.state === "done") scrollRef.current?.scrollToEnd({ animated: true });
+  }, [ai.state]);
 
   const onSave = async () => {
     try {
@@ -253,7 +301,7 @@ export const StudyPanel = ({
         <IconButton name='close' label='Cerrar' onPress={onClose} />
       </View>
 
-      <ScrollView style={{ flexGrow: 0 }}>
+      <ScrollView ref={scrollRef} style={{ flexGrow: 0 }}>
         {headline.length > 0 && !phrase ? (
           <Text style={{ color: "#fde68a", fontSize: 19, marginTop: 4 }}>
             {headline.join(" · ")}
@@ -351,25 +399,50 @@ export const StudyPanel = ({
           </Pressable>
         )}
         {expanded && <DetailsView sections={sections} />}
+        {ai.state === "done" && (
+          <ExplanationView explanation={ai.explanation} />
+        )}
       </ScrollView>
 
-      <Pressable
-        disabled
-        accessibilityLabel='Explicar con IA (próximamente)'
-        style={{
-          marginTop: 10,
-          borderColor: "#4b5563",
-          borderWidth: 1,
-          borderRadius: 10,
-          paddingVertical: 8,
-          alignItems: "center",
-          opacity: 0.6,
-        }}
-      >
-        <Text style={{ color: "#d1d5db", fontSize: 15 }}>
-          ✨ Explicar con IA · próximamente
+      {ai.state === "loading" && (
+        <View
+          style={{ flexDirection: "row", alignItems: "center", marginTop: 10 }}
+        >
+          <ActivityIndicator color='#a78bfa' />
+          <Text style={{ color: "#9ca3af", marginLeft: 8 }}>
+            Preguntando a Claude…
+          </Text>
+        </View>
+      )}
+      {ai.state === "queued" && (
+        <Text style={{ color: "#9ca3af", fontSize: 13, marginTop: 10 }}>
+          Sin conexión: la explicación queda en cola y aparecerá aquí cuando
+          vuelva la red.
         </Text>
-      </Pressable>
+      )}
+      {ai.state === "error" && (
+        <Text style={{ color: "#fbbf24", fontSize: 13, marginTop: 10 }}>
+          {ai.message}
+        </Text>
+      )}
+      {(ai.state === "idle" || (ai.state === "error" && !ai.needsKey)) && (
+        <Pressable
+          onPress={ai.request}
+          accessibilityLabel='Explicación detallada'
+          style={{
+            marginTop: 10,
+            borderColor: "#7c3aed",
+            borderWidth: 1,
+            borderRadius: 10,
+            paddingVertical: 8,
+            alignItems: "center",
+          }}
+        >
+          <Text style={{ color: "#ddd6fe", fontSize: 15 }}>
+            {ai.state === "error" ? "Reintentar" : "✨ Explicación detallada"}
+          </Text>
+        </Pressable>
+      )}
 
       <Pressable
         onPress={onClose}

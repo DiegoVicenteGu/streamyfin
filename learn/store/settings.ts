@@ -2,6 +2,7 @@
 // upstream's settings atom never has to know about them.
 import { useSyncExternalStore } from "react";
 import { storage } from "@/utils/mmkv";
+import type { AiModel } from "../ai/client";
 
 export type LearnSettings = {
   /** Draw our own tappable subtitles in the Classic player. */
@@ -17,6 +18,8 @@ export type LearnSettings = {
   doubleTapSeconds: number;
   /** Font size of the original line. */
   fontSize: number;
+  /** Model for detailed explanations. */
+  aiModel: AiModel;
 };
 
 export const LEARN_DEFAULTS: LearnSettings = {
@@ -27,6 +30,7 @@ export const LEARN_DEFAULTS: LearnSettings = {
   doubleTapSeek: true,
   doubleTapSeconds: 10,
   fontSize: 22,
+  aiModel: "claude-opus-5-5",
 };
 
 const KEY = "learn.settings.v1";

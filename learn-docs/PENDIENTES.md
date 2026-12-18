@@ -56,3 +56,12 @@ En lugar de elegir entre modo sencillo y extendido, el panel que se abre al toca
 El menú de subtítulos del reproductor Classic no controla los subtítulos de Lingoflix: lista y activa/desactiva solo las pistas que mpv pinta, las que trae el archivo. Las líneas interactivas se dibujan aparte, encima del vídeo. Por eso desde ese menú no se pueden quitar, y la pista aparece como desactivada.
 - Opción: una entrada propia "Subtítulos de estudio" (sí/no, idioma) en ese menú, o un botón en los controles.
 - Comprobar también que elegir allí una pista no duplique texto con la superpuesta.
+
+## Decisión 18/12: la clave de Claude va en la app, sin servidor
+
+El usuario prefiere poner la clave de API en la propia app, para que quien la use ponga la suya. Así no hace falta ningún servidor:
+- La clave se guarda en el llavero del iPhone (`expo-secure-store`). Se pone en Ajustes → Modo aprendizaje → Explicación detallada, y se comprueba con una llamada gratuita antes de guardarla.
+- La app llama directamente a la API de Claude (`@anthropic-ai/sdk`), con el modelo elegido en Ajustes: Opus 5.5 por defecto, o Haiku 5.5.
+- Con Opus se usan las respuestas de respaldo del servidor (`fallbacks: "default"`), por si rechaza por error una línea inocente.
+- Las respuestas se guardan en SQLite (`explanations`), así que preguntar dos veces lo mismo no cuesta nada. Si la palabra está guardada, la explicación se le asocia.
+- Sin red, la petición pasa a la cola (`explain_queue`). Se reenvía al volver la conexión o al abrir la app.
