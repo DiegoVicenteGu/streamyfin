@@ -70,6 +70,8 @@ interface BottomControlsProps {
     minutes: number;
     seconds: number;
   };
+  /** learn: back to the line just heard; absent without study subtitles. */
+  onPreviousLine?: () => void;
 }
 
 export const BottomControls: FC<BottomControlsProps> = ({
@@ -95,6 +97,7 @@ export const BottomControls: FC<BottomControlsProps> = ({
   trickPlayUrl,
   trickplayInfo,
   time,
+  onPreviousLine,
 }) => {
   const { t } = useTranslation();
   const insets = useControlsSafeAreaInsets();
@@ -174,6 +177,21 @@ export const BottomControls: FC<BottomControlsProps> = ({
           ) : null}
         </View>
         <View className='flex flex-row items-end space-x-2 shrink-0 pr-2 pb-1'>
+          {/* learn: previous line (learn/player/usePreviousLine). */}
+          {onPreviousLine && (
+            <Pressable
+              onPress={onPreviousLine}
+              hitSlop={10}
+              pointerEvents={showControls ? "auto" : "none"}
+              className='flex-row items-center rounded-full px-3 py-1.5 ml-4'
+              style={{ backgroundColor: "rgba(255,255,255,0.18)" }}
+              accessibilityRole='button'
+              accessibilityLabel='Frase anterior'
+            >
+              <Ionicons name='arrow-undo' size={18} color='white' />
+              <Text className='ml-1.5 font-semibold'>Frase anterior</Text>
+            </Pressable>
+          )}
           {hasChapters && (
             <Pressable
               onPress={() => setChapterListVisible(true)}

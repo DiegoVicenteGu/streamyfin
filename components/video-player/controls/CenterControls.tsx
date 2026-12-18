@@ -25,8 +25,6 @@ interface CenterControlsProps {
   hasNextChapter?: boolean;
   goToPreviousChapter?: () => void;
   goToNextChapter?: () => void;
-  /** learn: back to the line just heard; absent without study subtitles. */
-  onPreviousLine?: () => void;
 }
 
 export const CenterControls: FC<CenterControlsProps> = ({
@@ -43,7 +41,6 @@ export const CenterControls: FC<CenterControlsProps> = ({
   hasNextChapter = false,
   goToPreviousChapter,
   goToNextChapter,
-  onPreviousLine,
 }) => {
   const { settings } = useSettings();
   // learn: the skip buttons give way to double-tap seeking.
@@ -127,24 +124,6 @@ export const CenterControls: FC<CenterControlsProps> = ({
         </TouchableOpacity>
       )}
 
-      {/* learn: previous line (learn/player/usePreviousLine). */}
-      {!Platform.isTV && onPreviousLine && (
-        <TouchableOpacity
-          onPress={onPreviousLine}
-          accessibilityLabel='Frase anterior'
-          style={{ alignItems: "center", width: 48, marginRight: 36 }}
-        >
-          <Ionicons
-            name='arrow-undo'
-            size={ICON_SIZES.CENTER - 14}
-            color='white'
-          />
-          <Text style={{ color: "white", fontSize: 12, fontWeight: "600" }}>
-            Frase
-          </Text>
-        </TouchableOpacity>
-      )}
-
       <View style={Platform.isTV ? { flex: 1, alignItems: "center" } : {}}>
         <TouchableOpacity onPress={togglePlay}>
           {!isBuffering ? (
@@ -158,11 +137,6 @@ export const CenterControls: FC<CenterControlsProps> = ({
           )}
         </TouchableOpacity>
       </View>
-
-      {/* learn: keeps play centred opposite the previous-line button. */}
-      {!Platform.isTV && onPreviousLine && learnDoubleTap && !hasChapters && (
-        <View style={{ width: 48, marginLeft: 36 }} />
-      )}
 
       {!Platform.isTV && hasChapters && (
         <TouchableOpacity

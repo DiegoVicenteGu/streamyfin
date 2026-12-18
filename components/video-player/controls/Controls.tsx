@@ -867,7 +867,6 @@ export const Controls: FC<Props> = ({
               hasChapters={hasChapters}
               hasPreviousChapter={hasPreviousChapter}
               hasNextChapter={hasNextChapter}
-              onPreviousLine={previousLine}
               goToPreviousChapter={goToPreviousChapter}
               goToNextChapter={goToNextChapter}
             />
@@ -878,6 +877,7 @@ export const Controls: FC<Props> = ({
           >
             <BottomControls
               item={item}
+              onPreviousLine={previousLine}
               chapters={item.Chapters}
               durationMs={maxMs}
               showControls={showControls}

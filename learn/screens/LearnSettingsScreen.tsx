@@ -146,7 +146,7 @@ export default function LearnSettingsScreen() {
         paddingBottom: insets.bottom + 20,
       }}
     >
-      <View className='p-4 flex flex-col gap-y-4'>
+      <View style={{ padding: 16, gap: 16 }}>
         <ListGroup title='Subtítulos interactivos'>
           <ListItem
             title='Modo aprendizaje'
@@ -230,7 +230,7 @@ export default function LearnSettingsScreen() {
             onPress={onVersionTap}
           />
         </ListGroup>
-        <Text className='text-xs text-neutral-500 px-4'>
+        <Text style={{ fontSize: 12, color: "#737373", paddingHorizontal: 16 }}>
           Toca una palabra para estudiarla. Mantén pulsada una palabra y toca
           otra para elegir la frase entre ambas.
         </Text>
