@@ -103,6 +103,7 @@ import { useNotificationActions } from "@/hooks/useNotificationActions";
 import { useNotificationRegistration } from "@/hooks/useNotificationRegistration";
 import { useNotificationSettingsLink } from "@/hooks/useNotificationSettingsLink";
 import { usePushRegistration } from "@/hooks/usePushRegistration";
+import { startWordSync } from "@/learn/sync/sync";
 import { effectiveSettingsAtom, settingsAtom } from "@/utils/atoms/settings";
 import {
   applySentryConsent,
@@ -140,6 +141,9 @@ jotaiStore.sub(effectiveSettingsAtom, () => {
     jotaiStore.get(effectiveSettingsAtom).sentryEnabled !== false,
   );
 });
+
+// learn: saved words shared between devices through Jellyfin (learn/sync).
+startWordSync();
 
 if (!Platform.isTV) {
   Notifications.setNotificationHandler({

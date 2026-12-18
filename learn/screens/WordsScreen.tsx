@@ -13,6 +13,7 @@ import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { describeDue } from "../review/schedule";
 import { useDueCount } from "../review/useDueCount";
+import { syncWords } from "../sync/sync";
 import {
   deleteWord,
   listWords,
@@ -42,6 +43,11 @@ export default function WordsScreen() {
   const due = useDueCount();
   const [words, setWords] = useState<SavedWord[] | null>(null);
   const [query, setQuery] = useState("");
+
+  // Words saved on the TV show up as soon as the list opens.
+  useEffect(() => {
+    void syncWords();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

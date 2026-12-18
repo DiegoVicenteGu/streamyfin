@@ -6,6 +6,7 @@ import { Text } from "@/components/common/Text";
 import { TVCustomHeaderEditor } from "@/components/tv/settings";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useTVBackPress } from "@/hooks/useTVBackPress";
+import { TVLocalServers } from "@/learn/discovery/TVLocalServers";
 import { type CustomHeader, usableCustomHeaders } from "@/utils/customHeaders";
 import { scaleSize } from "@/utils/scaleSize";
 import { TVInput } from "./TVInput";
@@ -82,6 +83,15 @@ export const TVAddServerForm: React.FC<TVAddServerFormProps> = ({
         >
           {t("server.enter_url_to_jellyfin_server")}
         </Text>
+
+        {/* learn: servers found on the home network (learn/discovery). */}
+        <TVLocalServers
+          disabled={isDisabled}
+          onSelect={(url) => {
+            setServerURL(url);
+            void onConnect(url);
+          }}
+        />
 
         {/* Server URL Input */}
         <View

@@ -30,11 +30,17 @@ export const useLearnDiscovery = () => {
     setScanning(true);
     const started = Date.now();
     (async () => {
-      const state = await NetInfo.fetch("wifi");
-      const ip =
+      // WiFi first; a TV on a cable answers through the active connection.
+      const localIp = (state: Awaited<ReturnType<typeof NetInfo.fetch>>) =>
         state.type === "wifi" || state.type === "ethernet"
           ? (state.details as { ipAddress?: string | null } | null)?.ipAddress
           : null;
+      let state = await NetInfo.fetch("wifi");
+      let ip = localIp(state);
+      if (!ip) {
+        state = await NetInfo.fetch();
+        ip = localIp(state);
+      }
       if (!ip || !isPrivateIPv4(ip)) {
         learnLog("warn", "Búsqueda HTTP: sin IP de red local", {
           type: state.type,

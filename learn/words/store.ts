@@ -1,11 +1,14 @@
 // Saved words and phrases, with the context they were met in. Local SQLite
 // (Documents/SQLite/lingoflix.db). Detailed explanations land in
-// `explanation`; phase 5's review list and Anki export read them.
+// `explanation`. Every device keeps its own copy; ../sync merges them through
+// Jellyfin, using `updated_at` and the `deleted_words` tombstones.
 import type { SQLiteDatabase } from "expo-sqlite";
 import { useSyncExternalStore } from "react";
 import { explanationKey } from "../ai/prompt";
 import { learnLog } from "../debug/log";
 import { NEW_PER_SESSION, type ReviewState } from "../review/schedule";
+import type { SyncDoc, SyncWord } from "../sync/merge";
+import { TOMBSTONE_DAYS, wordUid } from "../sync/merge";
 
 export type SavedWord = {
   id: number;
@@ -27,8 +30,10 @@ export type SavedWord = {
   syncedAt: number | null;
 } & ReviewState;
 
-// Review columns added in phase 5; ALTER TABLE has no IF NOT EXISTS.
-const REVIEW_COLUMNS: [string, string][] = [
+// Columns added after the first release (review in phase 5, sync after);
+// ALTER TABLE has no IF NOT EXISTS.
+const ADDED_COLUMNS: [string, string][] = [
+  ["updated_at", "INTEGER"],
   ["due_at", "INTEGER"],
   ["interval_days", "REAL NOT NULL DEFAULT 0"],
   ["ease", "REAL NOT NULL DEFAULT 2.5"],
@@ -76,18 +81,25 @@ export const getDb = () => {
           attempts INTEGER NOT NULL DEFAULT 0,
           last_error TEXT
         );
+        CREATE TABLE IF NOT EXISTS deleted_words (
+          uid TEXT PRIMARY KEY,
+          deleted_at INTEGER NOT NULL
+        );
       `);
       const columns = await db.getAllAsync<{ name: string }>(
         "PRAGMA table_info(saved_words)",
       );
       const have = new Set(columns.map((c) => c.name));
-      for (const [name, type] of REVIEW_COLUMNS) {
+      for (const [name, type] of ADDED_COLUMNS) {
         if (!have.has(name)) {
           await db.execAsync(
             `ALTER TABLE saved_words ADD COLUMN ${name} ${type}`,
           );
         }
       }
+      await db.execAsync(
+        "UPDATE saved_words SET updated_at = created_at WHERE updated_at IS NULL",
+      );
       return db;
     })().catch((e) => {
       dbPromise = null;
@@ -105,6 +117,19 @@ const bump = () => {
   for (const l of listeners) l();
 };
 export const notifySavedWordsChanged = bump;
+
+// Edits made on this device (save, delete, review), which a sync should send.
+const editListeners = new Set<() => void>();
+const localEdit = () => {
+  bump();
+  for (const l of editListeners) l();
+};
+export const onLocalWordEdit = (l: () => void) => {
+  editListeners.add(l);
+  return () => {
+    editListeners.delete(l);
+  };
+};
 export const useSavedWordsVersion = () =>
   useSyncExternalStore(
     (l) => {
@@ -171,8 +196,8 @@ export const saveWord = async (w: NewSavedWord): Promise<number> => {
   if (existing) return existing.id;
   const res = await db.runAsync(
     `INSERT INTO saved_words
-      (text, lemma, meaning, ipa, sentence, sentence_translation, item_id, title, position, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (text, lemma, meaning, ipa, sentence, sentence_translation, item_id, title, position, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       w.text,
       w.lemma,
@@ -184,6 +209,7 @@ export const saveWord = async (w: NewSavedWord): Promise<number> => {
       w.title,
       w.position,
       Date.now(),
+      Date.now(),
     ],
   );
   // An explanation fetched before saving goes with the word.
@@ -192,14 +218,24 @@ export const saveWord = async (w: NewSavedWord): Promise<number> => {
     [explanationKey(w.text, w.sentence), res.lastInsertRowId],
   );
   learnLog("info", "Palabra guardada", { text: w.text, title: w.title });
-  bump();
+  localEdit();
   return res.lastInsertRowId;
 };
 
 export const deleteWord = async (id: number) => {
   const db = await getDb();
+  const row = await db.getFirstAsync<{ text: string; sentence: string }>(
+    "SELECT text, sentence FROM saved_words WHERE id = ?",
+    [id],
+  );
   await db.runAsync("DELETE FROM saved_words WHERE id = ?", [id]);
-  bump();
+  if (row) {
+    await db.runAsync(
+      "INSERT OR REPLACE INTO deleted_words (uid, deleted_at) VALUES (?, ?)",
+      [wordUid(row.text, row.sentence), Date.now()],
+    );
+  }
+  localEdit();
 };
 
 export const isSaved = async (text: string, sentence: string) => {
@@ -272,8 +308,129 @@ export const countDue = async (now: number): Promise<number> => {
 export const saveReview = async (id: number, r: ReviewState) => {
   const db = await getDb();
   await db.runAsync(
-    "UPDATE saved_words SET due_at = ?, interval_days = ?, ease = ?, reps = ?, lapses = ? WHERE id = ?",
-    [r.dueAt, r.intervalDays, r.ease, r.reps, r.lapses, id],
+    "UPDATE saved_words SET due_at = ?, interval_days = ?, ease = ?, reps = ?, lapses = ?, updated_at = ? WHERE id = ?",
+    [r.dueAt, r.intervalDays, r.ease, r.reps, r.lapses, Date.now(), id],
   );
-  bump();
+  localEdit();
+};
+
+// --- Sync (../sync) ---------------------------------------------------------
+
+type SyncRow = Row & { updated_at: number | null };
+
+const toSyncWord = (r: SyncRow): SyncWord => ({
+  uid: wordUid(r.text, r.sentence),
+  text: r.text,
+  lemma: r.lemma,
+  meaning: r.meaning,
+  ipa: r.ipa,
+  sentence: r.sentence,
+  sentenceTranslation: r.sentence_translation,
+  itemId: r.item_id,
+  title: r.title,
+  position: r.position,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at ?? r.created_at,
+  dueAt: r.due_at,
+  intervalDays: r.interval_days,
+  ease: r.ease,
+  reps: r.reps,
+  lapses: r.lapses,
+});
+
+/** This device's words and tombstones, as a sync document. */
+export const localSyncDoc = async (): Promise<SyncDoc> => {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SyncRow>("SELECT * FROM saved_words");
+  const tombs = await db.getAllAsync<{ uid: string; deleted_at: number }>(
+    "SELECT uid, deleted_at FROM deleted_words",
+  );
+  return {
+    v: 1,
+    words: rows.map(toSyncWord),
+    deleted: Object.fromEntries(tombs.map((t) => [t.uid, t.deleted_at])),
+  };
+};
+
+/**
+ * Makes this device's copy match a merged document: newer words overwrite
+ * older local ones, missing ones are added, tombstoned ones removed.
+ * Explanations stay local and are kept.
+ */
+export const applySyncDoc = async (doc: SyncDoc): Promise<number> => {
+  const db = await getDb();
+  let changes = 0;
+  await db.withTransactionAsync(async () => {
+    const rows = await db.getAllAsync<SyncRow>("SELECT * FROM saved_words");
+    const local = new Map(rows.map((r) => [wordUid(r.text, r.sentence), r]));
+    // Only a tombstone removes a word: one saved here while the sync ran is
+    // not in the document yet, and must stay.
+    for (const [uid, r] of local) {
+      const deletedAt = doc.deleted[uid];
+      if (
+        deletedAt !== undefined &&
+        deletedAt >= (r.updated_at ?? r.created_at)
+      ) {
+        await db.runAsync("DELETE FROM saved_words WHERE id = ?", [r.id]);
+        changes++;
+      }
+    }
+    for (const w of doc.words) {
+      const r = local.get(w.uid);
+      const values = [
+        w.text,
+        w.lemma,
+        w.meaning,
+        w.ipa,
+        w.sentence,
+        w.sentenceTranslation,
+        w.itemId,
+        w.title,
+        w.position,
+        w.createdAt,
+        w.updatedAt,
+        w.dueAt,
+        w.intervalDays,
+        w.ease,
+        w.reps,
+        w.lapses,
+      ];
+      if (!r) {
+        const res = await db.runAsync(
+          `INSERT INTO saved_words
+            (text, lemma, meaning, ipa, sentence, sentence_translation, item_id, title, position,
+             created_at, updated_at, due_at, interval_days, ease, reps, lapses)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          values,
+        );
+        await db.runAsync(
+          "UPDATE saved_words SET explanation = (SELECT json FROM explanations WHERE key = ?) WHERE id = ?",
+          [explanationKey(w.text, w.sentence), res.lastInsertRowId],
+        );
+        changes++;
+      } else if (w.updatedAt > (r.updated_at ?? r.created_at)) {
+        await db.runAsync(
+          `UPDATE saved_words SET
+             text = ?, lemma = ?, meaning = ?, ipa = ?, sentence = ?, sentence_translation = ?,
+             item_id = ?, title = ?, position = ?, created_at = ?, updated_at = ?,
+             due_at = ?, interval_days = ?, ease = ?, reps = ?, lapses = ?
+           WHERE id = ?`,
+          [...values, r.id],
+        );
+        changes++;
+      }
+    }
+    await db.runAsync("DELETE FROM deleted_words WHERE deleted_at < ?", [
+      Date.now() - TOMBSTONE_DAYS * 86_400_000,
+    ]);
+    for (const [uid, at] of Object.entries(doc.deleted)) {
+      await db.runAsync(
+        `INSERT INTO deleted_words (uid, deleted_at) VALUES (?, ?)
+         ON CONFLICT(uid) DO UPDATE SET deleted_at = MAX(deleted_at, excluded.deleted_at)`,
+        [uid, at],
+      );
+    }
+  });
+  if (changes > 0) bump();
+  return changes;
 };
