@@ -6,6 +6,8 @@ import { ListItem } from "@/components/list/ListItem";
 import { CustomLinksGroup } from "@/components/more/CustomLinksGroup";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useDueCount } from "@/learn/review/useDueCount";
+import { WORDS_ROUTE } from "@/learn/screens/routes";
 import { userAtom } from "@/providers/JellyfinProvider";
 import { useSettings } from "@/utils/atoms/settings";
 
@@ -19,6 +21,8 @@ export const MoreMenu: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { settings } = useSettings();
   const user = useAtomValue(userAtom);
+  // learn: saved words and how many are due for review.
+  const due = useDueCount();
 
   const showWatchlists =
     Boolean(settings?.streamyStatsServerUrl) && !settings?.hideWatchlistsTab;
@@ -35,6 +39,16 @@ export const MoreMenu: React.FC = () => {
         className='p-4 flex flex-col gap-y-4'
         style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
       >
+        <ListGroup>
+          <ListItem
+            icon='school'
+            title='Palabras'
+            value={due ? `${due} para repasar` : undefined}
+            showArrow
+            onPress={() => router.push(WORDS_ROUTE)}
+          />
+        </ListGroup>
+
         <ListGroup title={t("more.your_media")}>
           <ListItem
             icon='heart'

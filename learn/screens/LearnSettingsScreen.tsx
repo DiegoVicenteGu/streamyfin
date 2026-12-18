@@ -21,6 +21,7 @@ import { ensureDictionary, useDictState } from "../dict/dictionary";
 import { updateLearnSettings, useLearnSettings } from "../store/settings";
 import { LEARN_PHASE } from "../version";
 import { countWords, useSavedWordsVersion } from "../words/store";
+import { WORDS_ROUTE } from "./routes";
 
 export const LEARN_SETTINGS_ROUTE = "/settings/learn/page";
 export const LEARN_DEBUG_ROUTE = "/settings/learn/debug";
@@ -173,6 +174,8 @@ export default function LearnSettingsScreen() {
           <ListItem
             title='Palabras guardadas'
             value={wordCount === null ? "—" : String(wordCount)}
+            showArrow
+            onPress={() => router.push(WORDS_ROUTE)}
           />
         </ListGroup>
 

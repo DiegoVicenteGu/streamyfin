@@ -5,6 +5,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { useSyncExternalStore } from "react";
 import { explanationKey } from "../ai/prompt";
 import { learnLog } from "../debug/log";
+import { NEW_PER_SESSION, type ReviewState } from "../review/schedule";
 
 export type SavedWord = {
   id: number;
@@ -24,7 +25,16 @@ export type SavedWord = {
   /** Detailed explanation from Claude, JSON (`Explanation`), once fetched. */
   explanation: string | null;
   syncedAt: number | null;
-};
+} & ReviewState;
+
+// Review columns added in phase 5; ALTER TABLE has no IF NOT EXISTS.
+const REVIEW_COLUMNS: [string, string][] = [
+  ["due_at", "INTEGER"],
+  ["interval_days", "REAL NOT NULL DEFAULT 0"],
+  ["ease", "REAL NOT NULL DEFAULT 2.5"],
+  ["reps", "INTEGER NOT NULL DEFAULT 0"],
+  ["lapses", "INTEGER NOT NULL DEFAULT 0"],
+];
 
 const DB_NAME = "lingoflix.db";
 
@@ -67,6 +77,17 @@ export const getDb = () => {
           last_error TEXT
         );
       `);
+      const columns = await db.getAllAsync<{ name: string }>(
+        "PRAGMA table_info(saved_words)",
+      );
+      const have = new Set(columns.map((c) => c.name));
+      for (const [name, type] of REVIEW_COLUMNS) {
+        if (!have.has(name)) {
+          await db.execAsync(
+            `ALTER TABLE saved_words ADD COLUMN ${name} ${type}`,
+          );
+        }
+      }
       return db;
     })().catch((e) => {
       dbPromise = null;
@@ -107,6 +128,11 @@ type Row = {
   created_at: number;
   explanation: string | null;
   synced_at: number | null;
+  due_at: number | null;
+  interval_days: number;
+  ease: number;
+  reps: number;
+  lapses: number;
 };
 
 const fromRow = (r: Row): SavedWord => ({
@@ -123,11 +149,16 @@ const fromRow = (r: Row): SavedWord => ({
   createdAt: r.created_at,
   explanation: r.explanation,
   syncedAt: r.synced_at,
+  dueAt: r.due_at,
+  intervalDays: r.interval_days,
+  ease: r.ease,
+  reps: r.reps,
+  lapses: r.lapses,
 });
 
 export type NewSavedWord = Omit<
   SavedWord,
-  "id" | "createdAt" | "explanation" | "syncedAt"
+  "id" | "createdAt" | "explanation" | "syncedAt" | keyof ReviewState
 >;
 
 export const saveWord = async (w: NewSavedWord): Promise<number> => {
@@ -194,4 +225,55 @@ export const countWords = async (): Promise<number> => {
     "SELECT COUNT(*) AS n FROM saved_words",
   );
   return row?.n ?? 0;
+};
+
+export const getWord = async (id: number): Promise<SavedWord | null> => {
+  const db = await getDb();
+  const row = await db.getFirstAsync<Row>(
+    "SELECT * FROM saved_words WHERE id = ?",
+    [id],
+  );
+  return row ? fromRow(row) : null;
+};
+
+/**
+ * Words to review now: those already due, oldest due first, then new ones in
+ * the order they were saved, at most `newLimit` of them.
+ */
+export const dueWords = async (
+  now: number,
+  newLimit: number,
+): Promise<SavedWord[]> => {
+  const db = await getDb();
+  const due = await db.getAllAsync<Row>(
+    "SELECT * FROM saved_words WHERE due_at IS NOT NULL AND due_at <= ? ORDER BY due_at",
+    [now],
+  );
+  const fresh = await db.getAllAsync<Row>(
+    "SELECT * FROM saved_words WHERE due_at IS NULL ORDER BY created_at LIMIT ?",
+    [newLimit],
+  );
+  return [...due, ...fresh].map(fromRow);
+};
+
+/** What `dueWords(now, NEW_PER_SESSION)` would return, counted. */
+export const countDue = async (now: number): Promise<number> => {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ due: number; fresh: number }>(
+    `SELECT
+       SUM(CASE WHEN due_at IS NOT NULL AND due_at <= ? THEN 1 ELSE 0 END) AS due,
+       SUM(CASE WHEN due_at IS NULL THEN 1 ELSE 0 END) AS fresh
+     FROM saved_words`,
+    [now],
+  );
+  return (row?.due ?? 0) + Math.min(row?.fresh ?? 0, NEW_PER_SESSION);
+};
+
+export const saveReview = async (id: number, r: ReviewState) => {
+  const db = await getDb();
+  await db.runAsync(
+    "UPDATE saved_words SET due_at = ?, interval_days = ?, ease = ?, reps = ?, lapses = ? WHERE id = ?",
+    [r.dueAt, r.intervalDays, r.ease, r.reps, r.lapses, id],
+  );
+  bump();
 };

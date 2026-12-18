@@ -232,7 +232,38 @@ export default function MoreLayout() {
           headerShadowVisible: false,
         }}
       />
-      {/* learn: language-learning settings and their hidden debug screen. */}
+      {/* learn: saved words, their review, and the learning settings with
+          their hidden debug screen. */}
+      <Stack.Screen
+        name='words/index'
+        options={{
+          title: "Palabras",
+          headerShown: !Platform.isTV,
+          headerBlurEffect: "none",
+          headerTransparent: Platform.OS === "ios",
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name='words/[id]'
+        options={{
+          title: "",
+          headerShown: !Platform.isTV,
+          headerBlurEffect: "none",
+          headerTransparent: Platform.OS === "ios",
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name='words/review'
+        options={{
+          title: "Repaso",
+          headerShown: !Platform.isTV,
+          headerBlurEffect: "none",
+          headerTransparent: Platform.OS === "ios",
+          headerShadowVisible: false,
+        }}
+      />
       <Stack.Screen
         name='settings/learn/page'
         options={{

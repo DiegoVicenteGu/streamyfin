@@ -65,3 +65,9 @@ El usuario prefiere poner la clave de API en la propia app, para que quien la us
 - Con Opus se usan las respuestas de respaldo del servidor (`fallbacks: "default"`), por si rechaza por error una línea inocente.
 - Las respuestas se guardan en SQLite (`explanations`), así que preguntar dos veces lo mismo no cuesta nada. Si la palabra está guardada, la explicación se le asocia.
 - Sin red, la petición pasa a la cola (`explain_queue`). Se reenvía al volver la conexión o al abrir la app.
+
+## Decisión 18/12: solo inglés, repaso dentro de la app
+
+- Los subtítulos de estudio muestran solo la línea en inglés; la pista en español solo alimenta la tarjeta.
+- Fase 5 sin exportación a Anki: pantalla Palabras (menú Más), ficha con "Ver en el vídeo" y repaso con dos botones ("Otra vez" / "La sabía").
+- Programación del repaso en `learn/review/schedule.ts`: 1 día, 3 días y después el intervalo por la facilidad (2,5 de partida). Máximo 20 palabras nuevas por sesión.
