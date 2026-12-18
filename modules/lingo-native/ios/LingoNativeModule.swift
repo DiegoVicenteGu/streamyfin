@@ -61,6 +61,17 @@ public class LingoNativeModule: Module {
 
     AsyncFunction("translate") { (text: String, from: String, to: String) async throws -> String in
       #if canImport(Translation)
+      if #available(iOS 26.0, *) {
+        // With the pair downloaded, iOS 26 gives a session with no view at
+        // all; the hidden-view route below only remains for the download.
+        let source = Locale.Language(identifier: from)
+        let target = Locale.Language(identifier: to)
+        let status = await LanguageAvailability().status(from: source, to: target)
+        if status == .installed {
+          let session = await self.installedSession(source: source, target: target)
+          return try await session.translate(text).targetText
+        }
+      }
       if #available(iOS 18.0, *) {
         let bridge = await self.translationBridge()
         return try await bridge.translate(text, from: from, to: to)
@@ -71,6 +82,22 @@ public class LingoNativeModule: Module {
   }
 
   #if canImport(Translation)
+  /// TranslationSession for an installed pair, kept for reuse.
+  private var installedStorage: (key: String, session: AnyObject)?
+
+  @available(iOS 26.0, *)
+  @MainActor
+  private func installedSession(source: Locale.Language, target: Locale.Language) -> TranslationSession {
+    let key = "\(source.minimalIdentifier)>\(target.minimalIdentifier)"
+    if let stored = installedStorage, stored.key == key,
+       let session = stored.session as? TranslationSession {
+      return session
+    }
+    let session = TranslationSession(installedSource: source, target: target)
+    installedStorage = (key, session)
+    return session
+  }
+
   @available(iOS 18.0, *)
   @MainActor
   private func translationBridge() -> TranslationBridge {
@@ -134,7 +161,7 @@ final class TranslationBridge: ObservableObject {
       // If the task never runs (download sheet dismissed, no window), do not
       // leave the caller waiting forever.
       Task { @MainActor [weak self] in
-        try? await Task.sleep(nanoseconds: 60_000_000_000)
+        try? await Task.sleep(nanoseconds: 20_000_000_000)
         self?.expire(id)
       }
     }

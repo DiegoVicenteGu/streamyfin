@@ -50,3 +50,9 @@ En lugar de elegir entre modo sencillo y extendido, el panel que se abre al toca
 - La respuesta aparece en el mismo panel: significado en ese contexto, IPA, matices y 2–3 ejemplos.
 - Sin conexión, la petición se guarda en la cola y se completa al volver la red.
 - Se hace en la fase 4, junto con el backend.
+
+## Menú de subtítulos del reproductor (anotado 2026-12-18)
+
+El menú de subtítulos del reproductor Classic no controla los subtítulos de Lingoflix: lista y activa/desactiva solo las pistas que mpv pinta, las que trae el archivo. Las líneas interactivas se dibujan aparte, encima del vídeo. Por eso desde ese menú no se pueden quitar, y la pista aparece como desactivada.
+- Opción: una entrada propia "Subtítulos de estudio" (sí/no, idioma) en ese menú, o un botón en los controles.
+- Comprobar también que elegir allí una pista no duplique texto con la superpuesta.

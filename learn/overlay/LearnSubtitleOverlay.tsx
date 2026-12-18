@@ -16,6 +16,11 @@ import type { MpvPlayerViewRef } from "@/modules";
 import { learnLog, setLearnLive } from "../debug/log";
 import { useLearnSettings } from "../store/settings";
 import type { Cue } from "../subtitles/parse";
+import {
+  type LineTokens,
+  layoutCue,
+  textBetween,
+} from "../subtitles/selection";
 import { normalizeWord, type Token, tokenize } from "../subtitles/tokenize";
 import { useCueClock } from "../subtitles/useCueClock";
 import { useLearnTracks } from "../subtitles/useLearnTracks";
@@ -37,35 +42,6 @@ type Props = {
   play: () => void;
   pause: () => void;
   playerRef: RefObject<MpvPlayerViewRef | null>;
-};
-
-type LineTokens = { tokens: (Token & { w: number })[] }[];
-
-const layoutCue = (cue: Cue): LineTokens => {
-  let w = 0;
-  return cue.lines.map((line) => ({
-    tokens: tokenize(line).map((t) => ({ ...t, w: t.isWord ? w++ : -1 })),
-  }));
-};
-
-const textBetween = (lines: LineTokens, from: number, to: number) => {
-  const out: string[] = [];
-  for (const { tokens } of lines) {
-    let open = false;
-    let piece = "";
-    for (const t of tokens) {
-      if (t.isWord && t.w >= from && t.w <= to) {
-        open = true;
-        piece += t.text;
-      } else if (!t.isWord && open) {
-        piece += t.text;
-      } else if (t.isWord && t.w > to) {
-        break;
-      }
-    }
-    if (piece) out.push(piece.trim().replace(/[\s,;:—–-]+$/u, ""));
-  }
-  return out.join(" ");
 };
 
 type Selection = {
