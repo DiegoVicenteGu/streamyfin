@@ -158,6 +158,7 @@ export default function LearnSettingsScreen() {
           </ListItem>
           <ListItem
             title='Tamaño de letra'
+            subtitle='Base; el tamaño del menú ··· del reproductor la amplía o reduce'
             value={`${learn.fontSize}`}
             onPress={nextFont}
           />

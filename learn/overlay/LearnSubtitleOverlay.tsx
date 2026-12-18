@@ -15,6 +15,7 @@ import { Text, useWindowDimensions, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import type { MpvPlayerViewRef } from "@/modules";
+import { useSettings } from "@/utils/atoms/settings";
 import { learnLog, setLearnLive } from "../debug/log";
 import { useLearnSettings } from "../store/settings";
 import type { Cue } from "../subtitles/parse";
@@ -69,6 +70,12 @@ type Selection = {
 
 export const LearnSubtitleOverlay = (props: Props) => {
   const settings = useLearnSettings();
+  // The player menu's subtitle size scales our lines too, so one control
+  // works whichever subtitles are showing; Ajustes sets the base size.
+  const playerScale = useSettings().settings.subtitleSize;
+  const fontSize = Math.round(
+    settings.fontSize * (Number.isFinite(playerScale) ? playerScale : 1),
+  );
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const tracks = useLearnTracks({
@@ -257,7 +264,7 @@ export const LearnSubtitleOverlay = (props: Props) => {
                 key={li}
                 style={{
                   color: "white",
-                  fontSize: settings.fontSize,
+                  fontSize,
                   fontWeight: "600",
                   textAlign: "center",
                   textShadowColor: "black",
