@@ -32,6 +32,7 @@ import { usePlaybackManager } from "@/hooks/usePlaybackManager";
 import { useServerVersion } from "@/hooks/useServerVersion";
 import { useTrickplay } from "@/hooks/useTrickplay";
 import { useStepSeek } from "@/learn/player/useDoubleTapSeek";
+import { usePreviousLine } from "@/learn/player/usePreviousLine";
 import type { TechnicalInfo } from "@/modules/mpv-player";
 import { useDownload } from "@/providers/DownloadProvider";
 import { DownloadedItem } from "@/providers/Downloads/types";
@@ -318,6 +319,7 @@ export const Controls: FC<Props> = ({
 
   // learn: double-tap seeking (learn/player).
   const stepSeek = useStepSeek({ progress, seek, play, isPlaying });
+  const previousLine = usePreviousLine({ progress, seek, play });
 
   useKeyEventListener((e) => {
     if (e?.eventType !== "press") return;
@@ -865,6 +867,7 @@ export const Controls: FC<Props> = ({
               hasChapters={hasChapters}
               hasPreviousChapter={hasPreviousChapter}
               hasNextChapter={hasNextChapter}
+              onPreviousLine={previousLine}
               goToPreviousChapter={goToPreviousChapter}
               goToNextChapter={goToNextChapter}
             />

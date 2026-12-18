@@ -7,8 +7,6 @@ import type { AiModel } from "../ai/client";
 export type LearnSettings = {
   /** Draw our own tappable subtitles in the Classic player. */
   enabled: boolean;
-  /** Show the second (translation) line under the original. */
-  showSecondary: boolean;
   /** ISO 639-2 codes, first match wins. */
   primaryLanguages: string[];
   secondaryLanguages: string[];
@@ -24,7 +22,6 @@ export type LearnSettings = {
 
 export const LEARN_DEFAULTS: LearnSettings = {
   enabled: true,
-  showSecondary: true,
   primaryLanguages: ["eng", "en"],
   secondaryLanguages: ["spa", "es"],
   doubleTapSeek: true,

@@ -1,5 +1,7 @@
 // Tappable subtitles drawn over the Classic player. Tap a word to study it;
-// long-press a word and tap another to take the phrase between them.
+// long-press a word and tap another to take the phrase between them. Only
+// the English line is drawn; the Spanish track, when there is one, is read
+// for the study card. Words saved before are underlined.
 import type { Api } from "@jellyfin/sdk";
 import type { MediaSourceInfo } from "@jellyfin/sdk/lib/generated-client/models";
 import {
@@ -21,10 +23,20 @@ import {
   layoutCue,
   textBetween,
 } from "../subtitles/selection";
-import { normalizeWord, type Token, tokenize } from "../subtitles/tokenize";
+import { setStudyCues } from "../subtitles/studyCues";
+import { normalizeWord } from "../subtitles/tokenize";
 import { useCueClock } from "../subtitles/useCueClock";
 import { useLearnTracks } from "../subtitles/useLearnTracks";
+import { savedWordsIn } from "../words/highlight";
+import { useSavedIndex } from "../words/useSavedIndex";
 import { StudyPanel } from "./StudyPanel";
+
+// Saved before: underlined in the highlight colour, readable on any picture.
+const SAVED_WORD_STYLE = {
+  textDecorationLine: "underline",
+  textDecorationColor: "#facc15",
+  color: "#fef08a",
+} as const;
 
 type Props = {
   api: Api | null | undefined;
@@ -75,7 +87,7 @@ export const LearnSubtitleOverlay = (props: Props) => {
     speed: props.speed,
     delaySeconds: props.subtitleDelay,
     primary: tracks.primary,
-    secondary: settings.showSecondary ? tracks.secondary : null,
+    secondary: tracks.secondary,
     frozen: selection !== null,
   });
 
@@ -94,14 +106,28 @@ export const LearnSubtitleOverlay = (props: Props) => {
     return () => timers.forEach(clearTimeout);
   }, [tracks.status, props.subtitleIndex, playerRef]);
 
+  // The "previous line" button in the controls jumps through these.
+  const studyReady = settings.enabled && tracks.status === "ready";
+  useEffect(() => {
+    setStudyCues(
+      studyReady && tracks.primary
+        ? { cues: tracks.primary, delaySeconds: props.subtitleDelay }
+        : null,
+    );
+  }, [studyReady, tracks.primary, props.subtitleDelay]);
+  useEffect(() => () => setStudyCues(null), []);
+
+  const savedIndex = useSavedIndex(studyReady);
+
   // A new item drops whatever was being studied.
   useEffect(() => setSelection(null), [props.itemId]);
 
   const shownCues = selection ? [selection.cue] : cues;
   const layouts = useMemo(() => shownCues.map(layoutCue), [shownCues]);
-  const secondaryText = selection
-    ? selection.secondary
-    : secondaryCues.map((c) => c.lines.join(" ")).join(" ");
+  const saved = useMemo(
+    () => layouts.map((lines) => savedWordsIn(lines, savedIndex)),
+    [layouts, savedIndex],
+  );
 
   const select = useCallback(
     (cue: Cue, lines: LineTokens, w: number, longPress: boolean) => {
@@ -256,7 +282,9 @@ export const LearnSubtitleOverlay = (props: Props) => {
                               backgroundColor: "#facc15",
                               color: "black",
                             }
-                          : undefined
+                          : saved[ci]?.has(t.w)
+                            ? SAVED_WORD_STYLE
+                            : undefined
                       }
                     >
                       {t.text}
@@ -269,24 +297,6 @@ export const LearnSubtitleOverlay = (props: Props) => {
             ))}
           </View>
         ))}
-        {secondaryText.length > 0 && (
-          <Text
-            pointerEvents='none'
-            style={{
-              color: "#fde68a",
-              fontSize: Math.round(settings.fontSize * 0.75),
-              textAlign: "center",
-              marginTop: 4,
-              textShadowColor: "black",
-              textShadowRadius: 3,
-              backgroundColor: "rgba(0,0,0,0.45)",
-              paddingHorizontal: 8,
-              borderRadius: 4,
-            }}
-          >
-            {secondaryText}
-          </Text>
-        )}
       </View>
     </View>
   );

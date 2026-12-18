@@ -15,7 +15,7 @@ export const studySubtitlesGroup = (
   options: [
     {
       type: "toggle",
-      label: "Interactivos (EN + ES)",
+      label: "Subtítulos en inglés para tocar",
       value: enabled,
       onToggle: () => {
         const next = !getLearnSettings().enabled;

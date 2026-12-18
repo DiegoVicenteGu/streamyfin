@@ -157,18 +157,6 @@ export default function LearnSettingsScreen() {
             />
           </ListItem>
           <ListItem
-            title='Subtítulo en español debajo'
-            disabled={!learn.enabled}
-          >
-            <SettingSwitch
-              value={learn.showSecondary}
-              disabled={!learn.enabled}
-              onValueChange={(showSecondary) =>
-                updateLearnSettings({ showSecondary })
-              }
-            />
-          </ListItem>
-          <ListItem
             title='Tamaño de letra'
             value={`${learn.fontSize}`}
             onPress={nextFont}
