@@ -306,8 +306,9 @@ export const LearnSubtitleOverlay = (props: Props) => {
   );
   const videoAspect =
     video?.Width && video?.Height ? video.Width / video.Height : 16 / 9;
+  // A TV's bars are thin, too thin for a line: it goes at the foot there.
   const letterboxed =
-    !props.isZoomedToFill && windowWidth / windowHeight < videoAspect;
+    !isTV && !props.isZoomedToFill && windowWidth / windowHeight < videoAspect;
   const videoBottom = letterboxed
     ? (windowHeight + windowWidth / videoAspect) / 2
     : windowHeight;

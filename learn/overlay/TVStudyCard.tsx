@@ -2,9 +2,10 @@
 // save it for review on the phone. No translation, voice or explanation
 // from Claude here: those need the phone's system services and API key.
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Text, View, type ViewInstance } from "react-native";
 import { TVButton } from "@/components/tv";
 import { useScaledTVTypography } from "@/constants/TVTypography";
+import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
 import { learnLog } from "../debug/log";
 import {
@@ -45,6 +46,14 @@ export const TVStudyCard = ({
   const [dict, setDict] = useState<Lookup>({ state: "loading" });
   const [savedId, setSavedId] = useState<number | null>(null);
   const openedAt = useRef(Date.now());
+
+  // Drawn over the player, the card's preferred focus is not honoured: the
+  // focus stays where the hidden controls left it until asked by hand.
+  const saveRef = useRef<ViewInstance | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => requestTVFocus(saveRef.current), 150);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -202,6 +211,9 @@ export const TVStudyCard = ({
         <TVButton
           variant='glass'
           hasTVPreferredFocus
+          refSetter={(r) => {
+            saveRef.current = r;
+          }}
           onPress={guarded(() => void onSave())}
         >
           <Text
