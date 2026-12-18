@@ -35,8 +35,12 @@ const pluginName = (plugin: unknown): string | undefined =>
 const applyLearnForkTV = (config: ExpoConfig): ExpoConfig => {
   const build = Number(process.env.LEARN_TV_BUILD);
   config.name = LEARN_APP_NAME;
+  // Upstream's google-services.json (push via FCM) only knows upstream's
+  // package, and the Google Services plugin then fails the build. A TV gets
+  // no push notifications, so the fork builds without it.
+  const { googleServicesFile: _fcm, ...android } = config.android ?? {};
   config.android = {
-    ...config.android,
+    ...android,
     package: LEARN_BUNDLE_ID,
     ...(Number.isInteger(build) && build > 0 ? { versionCode: build } : {}),
   };
