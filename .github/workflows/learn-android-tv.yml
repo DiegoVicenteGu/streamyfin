@@ -1,0 +1,118 @@
+name: 📺 Learn Android TV (APK)
+
+# Fork-only workflow. Builds the Android TV APK of Lingoflix and publishes it
+# on the "tv" release:
+#   https://github.com/<owner>/<repo>/releases/download/tv/Lingoflix-TV.apk
+# It is installed on the TV with adb over the home network.
+#
+# Linux minutes are free for a public repository, so every run is a full
+# build. The APK is signed with the Expo template's debug keystore, the same
+# file in every prebuild, so each new APK installs over the previous one.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [learn]
+    paths-ignore:
+      - "learn-docs/**"
+      - "**/*.md"
+      - ".github/workflows/learn-ios.yml"
+
+concurrency:
+  group: learn-android-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  BUN_VERSION: "1.4.5"
+  EXPO_PUBLIC_GIT_BRANCH: ${{ github.ref_name }}
+  EXPO_PUBLIC_GIT_COMMIT: ${{ github.sha }}
+  EXPO_PUBLIC_GIT_RUN_NUMBER: ${{ github.run_number }}
+  # learn/config/learnFork.ts: versionCode and 0.56.<n> version name.
+  LEARN_TV_BUILD: ${{ github.run_number }}
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    name: 🤖 Build APK (Android TV)
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          show-progress: false
+
+      - name: 🗑️ Free Disk Space
+        uses: BRAINSia/free-disk-space@7048ffbf50819342ac964ef3998a51c2564a8a75 # v2.1.3
+        with:
+          tool-cache: false
+          mandb: true
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
+      - name: 🍞 Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: ☕ Set up JDK 17
+        # ubuntu-26.04 defaults to a JDK the RN/AGP build rejects (build-apps.yml).
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 💾 Cache Bun dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-bun-
+
+      - name: 💾 Cache Gradle global
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-${{ runner.arch }}-gradle-learn-tv-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-gradle-
+
+      - name: 📦 Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: 🛠️ Generate project files
+        run: bun run prebuild:tv
+
+      - name: 🚀 Build APK
+        env:
+          EXPO_TV: 1
+          # Android TVs are ARM; many still run 32-bit userlands.
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a,armeabi-v7a
+        run: bun run build:android:local
+
+      - name: 🔏 Check package and signature
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/aapt2" dump badging "$apk" | head -3
+          # The same certificate on every run means updates install in place.
+          "$bt/apksigner" verify --print-certs "$apk" | grep -i "SHA-256"
+          cp "$apk" Lingoflix-TV.apk
+          printf '0.56.%s\n%s\n' "$LEARN_TV_BUILD" "$GITHUB_SHA" > tv-version.txt
+
+      - name: 🚚 Publish on the "tv" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view tv >/dev/null 2>&1 ||
+            gh release create tv --title "Lingoflix TV" \
+              --notes "APK de Android TV, se instala con adb." --prerelease
+          gh release upload tv Lingoflix-TV.apk tv-version.txt --clobber

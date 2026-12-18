@@ -28,8 +28,26 @@ const pluginName = (plugin: unknown): string | undefined =>
       ? plugin[0]
       : undefined;
 
+// Android TV build (learn-android-tv.yml): its own package, so it installs
+// beside the official Streamyfin, and a version that grows with each CI run,
+// read from LEARN_TV_BUILD. Apple TV builds go through here too and are left
+// alone: only android is touched.
+const applyLearnForkTV = (config: ExpoConfig): ExpoConfig => {
+  const build = Number(process.env.LEARN_TV_BUILD);
+  config.name = LEARN_APP_NAME;
+  config.android = {
+    ...config.android,
+    package: LEARN_BUNDLE_ID,
+    ...(Number.isInteger(build) && build > 0 ? { versionCode: build } : {}),
+  };
+  if (Number.isInteger(build) && build > 0) {
+    config.version = config.version?.replace(/\.\d+$/, `.${build}`);
+  }
+  return config;
+};
+
 export const applyLearnFork = (config: ExpoConfig): ExpoConfig => {
-  if (process.env.EXPO_TV === "1") return config;
+  if (process.env.EXPO_TV === "1") return applyLearnForkTV(config);
 
   config.name = LEARN_APP_NAME;
   config.plugins = (config.plugins ?? []).filter(
