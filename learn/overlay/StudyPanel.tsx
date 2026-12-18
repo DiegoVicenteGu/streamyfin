@@ -21,9 +21,15 @@ import {
   ensureDictionary,
   type LookupGroup,
   lookup,
-  shortMeaning,
   useDictState,
 } from "../dict/dictionary";
+import {
+  type DetailSection,
+  detailSections,
+  firstIpa,
+  headlineMeanings,
+  lemmaOf,
+} from "../dict/present";
 import { isSaved, saveWord } from "../words/store";
 
 export type StudyContext = {
@@ -105,37 +111,16 @@ const IconButton = ({
   </Pressable>
 );
 
-const senseText = (s: { es?: string | string[]; en?: string }) => {
-  if (Array.isArray(s.es)) return s.es.join(", ");
-  return s.es ?? "";
-};
-
-const DictionaryView = ({ groups }: { groups: LookupGroup[] }) => (
-  <View style={{ marginTop: 8 }}>
-    {groups.slice(0, 2).map((g) => (
-      <View key={g.headword} style={{ marginBottom: 6 }}>
-        {g.via && (
-          <Text style={{ color: "#9ca3af", fontSize: 12 }}>
-            {g.via} → {g.headword}
+const DetailsView = ({ sections }: { sections: DetailSection[] }) => (
+  <View style={{ marginTop: 4 }}>
+    {sections.map((sec) => (
+      <View key={sec.title} style={{ marginTop: 6 }}>
+        <Text style={{ color: "#a78bfa", fontSize: 12 }}>{sec.title}</Text>
+        {sec.lines.map((line) => (
+          <Text key={line} style={{ color: "#e5e7eb", fontSize: 15 }}>
+            {"• "}
+            {line}
           </Text>
-        )}
-        {g.entries.slice(0, 3).map((e, i) => (
-          <View key={i} style={{ marginTop: 4 }}>
-            <Text style={{ color: "#a78bfa", fontSize: 12 }}>
-              {[e.pos, e.ipa].filter(Boolean).join(" · ")}
-            </Text>
-            {e.senses.slice(0, 4).map((s, j) => (
-              <Text key={j} style={{ color: "white", fontSize: 15 }}>
-                {"• "}
-                {senseText(s)}
-                {s.en ? (
-                  <Text style={{ color: "#6b7280", fontSize: 12 }}>
-                    {"  "}({s.en})
-                  </Text>
-                ) : null}
-              </Text>
-            ))}
-          </View>
         ))}
       </View>
     ))}
@@ -161,6 +146,12 @@ export const StudyPanel = ({
   );
   const groups = dict.state === "done" ? dict.value : [];
   const noDictHit = dict.state === "done" && groups.length === 0;
+  const headline = headlineMeanings(groups);
+  const sections = detailSections(groups);
+  const lemma = lemmaOf(groups);
+  const ipa = firstIpa(groups);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => setExpanded(false), [text]);
 
   const sentenceTr = useAsync<string>(
     isLingoNativeAvailable ? () => translateCached(sentence) : null,
@@ -195,7 +186,7 @@ export const StudyPanel = ({
         text,
         lemma: groups[0]?.headword ?? null,
         meaning:
-          shortMeaning(groups) ??
+          (headline.length > 0 ? headline.join(", ") : null) ??
           (textTr.state === "done" ? textTr.value : null),
         ipa: firstEntry?.ipa ?? null,
         sentence,
@@ -227,12 +218,27 @@ export const StudyPanel = ({
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Text
-          style={{ color: "white", fontSize: 24, fontWeight: "700", flex: 1 }}
-          selectable
-        >
-          {text}
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{ color: "white", fontSize: 24, fontWeight: "700" }}
+            selectable
+          >
+            {text}
+            {ipa && !phrase ? (
+              <Text
+                style={{ color: "#9ca3af", fontSize: 15, fontWeight: "400" }}
+              >
+                {"  "}
+                {ipa}
+              </Text>
+            ) : null}
+          </Text>
+          {lemma && (
+            <Text style={{ color: "#9ca3af", fontSize: 13 }}>
+              forma de <Text style={{ fontStyle: "italic" }}>{lemma}</Text>
+            </Text>
+          )}
+        </View>
         <IconButton
           name='volume-high'
           label='Escuchar'
@@ -248,11 +254,15 @@ export const StudyPanel = ({
       </View>
 
       <ScrollView style={{ flexGrow: 0 }}>
-        {textTr.state === "done" && (
-          <Text style={{ color: "#fde68a", fontSize: 17, marginTop: 2 }}>
+        {headline.length > 0 && !phrase ? (
+          <Text style={{ color: "#fde68a", fontSize: 19, marginTop: 4 }}>
+            {headline.join(" · ")}
+          </Text>
+        ) : textTr.state === "done" ? (
+          <Text style={{ color: "#fde68a", fontSize: 19, marginTop: 4 }}>
             {textTr.value}
           </Text>
-        )}
+        ) : null}
 
         {dict.state === "loading" && (
           <View style={{ flexDirection: "row", marginTop: 8 }}>
@@ -269,7 +279,6 @@ export const StudyPanel = ({
             Sin diccionario: hace falta conexión una vez para descargarlo.
           </Text>
         )}
-        {groups.length > 0 && <DictionaryView groups={groups} />}
         {noDictHit && !phrase && textTr.state !== "done" && (
           <Text style={{ color: "#9ca3af", marginTop: 8 }}>
             No está en el diccionario.
@@ -278,56 +287,94 @@ export const StudyPanel = ({
 
         <View
           style={{
-            borderTopColor: "#374151",
-            borderTopWidth: 1,
+            backgroundColor: "rgba(255,255,255,0.06)",
+            borderRadius: 10,
+            padding: 10,
             marginTop: 10,
-            paddingTop: 8,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-            <Text
-              style={{ color: "#d1d5db", fontSize: 15, flex: 1 }}
-              selectable
-            >
-              {sentence}
-            </Text>
-            <IconButton
-              name='play-circle-outline'
-              label='Escuchar la frase'
-              onPress={() => void speak(sentence, "en-US", 0.85)}
-            />
-          </View>
-          {sentenceTr.state === "loading" && (
-            <Text style={{ color: "#6b7280", fontSize: 13 }}>Traduciendo…</Text>
-          )}
           {sentenceTr.state === "done" && (
-            <Text style={{ color: "#fde68a", fontSize: 15, marginTop: 2 }}>
+            <Text style={{ color: "white", fontSize: 16 }} selectable>
               {sentenceTr.value}
             </Text>
           )}
+          {sentenceTr.state === "loading" && (
+            <Text style={{ color: "#6b7280", fontSize: 13 }}>Traduciendo…</Text>
+          )}
           {sentenceTr.state === "error" && (
-            <Text style={{ color: "#fbbf24", fontSize: 12, marginTop: 2 }}>
+            <Text style={{ color: "#fbbf24", fontSize: 12 }}>
               Traducción de Apple no disponible. Descarga inglés y español en
               Ajustes → Apps → Traducir → Idiomas descargados.
             </Text>
           )}
-          {!isLingoNativeAvailable && (
-            <Text style={{ color: "#6b7280", fontSize: 12, marginTop: 2 }}>
+          {!isLingoNativeAvailable && subtitleTranslation.length === 0 && (
+            <Text style={{ color: "#6b7280", fontSize: 12 }}>
               La traducción y la voz llegan con la próxima versión nativa.
             </Text>
           )}
-          {subtitleTranslation.length > 0 && (
-            <Text style={{ color: "#9ca3af", fontSize: 13, marginTop: 6 }}>
-              Subtítulo ES: {subtitleTranslation}
+          {sentenceTr.state !== "done" && subtitleTranslation.length > 0 && (
+            <Text style={{ color: "white", fontSize: 16 }}>
+              {subtitleTranslation}
             </Text>
           )}
+          <Pressable
+            onPress={() => void speak(sentence, "en-US", 0.85)}
+            accessibilityLabel='Escuchar la frase'
+            hitSlop={6}
+            style={{ flexDirection: "row", alignItems: "center", marginTop: 6 }}
+          >
+            <Ionicons name='play-circle-outline' size={18} color='#a78bfa' />
+            <Text style={{ color: "#a78bfa", fontSize: 13, marginLeft: 4 }}>
+              Escuchar frase
+            </Text>
+          </Pressable>
         </View>
+
+        {sections.length > 0 && (
+          <Pressable
+            onPress={() => setExpanded((v) => !v)}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              marginTop: 10,
+            }}
+          >
+            <Text style={{ color: "#c4b5fd", fontSize: 14 }}>
+              {expanded ? "Ocultar significados" : "Ver más significados"}
+            </Text>
+            <Ionicons
+              name={expanded ? "chevron-up" : "chevron-down"}
+              size={16}
+              color='#c4b5fd'
+              style={{ marginLeft: 4 }}
+            />
+          </Pressable>
+        )}
+        {expanded && <DetailsView sections={sections} />}
       </ScrollView>
+
+      <Pressable
+        disabled
+        accessibilityLabel='Explicar con IA (próximamente)'
+        style={{
+          marginTop: 10,
+          borderColor: "#4b5563",
+          borderWidth: 1,
+          borderRadius: 10,
+          paddingVertical: 8,
+          alignItems: "center",
+          opacity: 0.6,
+        }}
+      >
+        <Text style={{ color: "#d1d5db", fontSize: 15 }}>
+          ✨ Explicar con IA · próximamente
+        </Text>
+      </Pressable>
 
       <Pressable
         onPress={onClose}
         style={{
-          marginTop: 10,
+          marginTop: 8,
           backgroundColor: "#7c3aed",
           borderRadius: 10,
           paddingVertical: 9,
