@@ -439,7 +439,7 @@ export const StudyPanel = ({
           }}
         >
           <Text style={{ color: "#ddd6fe", fontSize: 15 }}>
-            {ai.state === "error" ? "Reintentar" : "✨ Explicación detallada"}
+            {ai.state === "error" ? "Reintentar" : "Explicación detallada"}
           </Text>
         </Pressable>
       )}

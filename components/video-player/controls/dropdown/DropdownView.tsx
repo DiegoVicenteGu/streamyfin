@@ -26,6 +26,8 @@ import {
 } from "@/components/PlatformDropdown";
 import { PLAYBACK_SPEEDS } from "@/components/PlaybackSpeedSelector";
 import useRouter from "@/hooks/useAppRouter";
+import { studySubtitlesGroup } from "@/learn/player/studyMenu";
+import { useLearnSettings } from "@/learn/store/settings";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
 import { playerQualityOptions } from "@/utils/bitrate";
@@ -230,6 +232,7 @@ const DropdownView = ({
   const { subtitleTracks, audioTracks, getSubtitleDelay } = useVideoContext();
   const { item, mediaSource, downloadedItem } = usePlayerContext();
   const { settings, pluginSettings } = useSettings();
+  const learnEnabled = useLearnSettings().enabled;
   const subtitleScaleModalRef = useRef<BottomSheetModal>(null);
   const router = useRouter();
   const isOffline = useOfflineMode();
@@ -331,6 +334,16 @@ const DropdownView = ({
       });
     }
 
+    // learn: switch for our own tappable subtitles. Turned off, mpv shows
+    // the track picked below again.
+    groups.push(
+      studySubtitlesGroup(learnEnabled, () => {
+        subtitleTracks
+          ?.find((s) => s.index === selected.subtitleIndex)
+          ?.setTrack();
+      }),
+    );
+
     // Subtitle Section
     if (subtitleTracks && subtitleTracks.length > 0) {
       groups.push({
@@ -429,6 +442,7 @@ const DropdownView = ({
     audioTracksKey,
     selected.subtitleIndex,
     selected.audioIndex,
+    learnEnabled,
     settings.subtitleSize,
     pluginSettings?.subtitleSize?.locked,
     openSubtitleScale,
